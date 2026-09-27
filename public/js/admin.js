@@ -90,6 +90,18 @@
     form.requestSubmit(sub);
   }, true);
 
+  // حساب الربح مباشرة في صفحة المنتج
+  const price = document.querySelector('input[name=price]'), cost = document.querySelector('[data-cost]'), out = document.querySelector('[data-profit-out]');
+  if (price && cost && out) {
+    const calc = () => {
+      const p = Number(price.value) || 0, c = Number(cost.value) || 0;
+      if (!c) { out.textContent = '—'; return; }
+      const g = p - c; out.textContent = (Number.isInteger(g) ? g : g.toFixed(2)) + ' د.ل' + (p ? ` (${Math.round(g / p * 100)}%)` : '');
+      out.style.color = g < 0 ? '#C23B5A' : '#2E9D5B';
+    };
+    price.addEventListener('input', calc); cost.addEventListener('input', calc); calc();
+  }
+
   // منع الإرسال المزدوج
   document.addEventListener('submit', (e) => {
     if (e.defaultPrevented) return;

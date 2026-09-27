@@ -23,6 +23,7 @@ const { layout } = require('./views/layout');
 const V = require('./views/store');
 const { money, normalizePhone, waLink, orderCode, orderToken, parseImages, list } = require('./lib/util');
 const { serveMedia } = require('./lib/uploads');
+const { sendAuto, ownerNewOrderMessage } = require('./lib/notify');
 
 const PUBLIC = path.join(__dirname, 'public');
 const router = new Router();
@@ -178,7 +179,7 @@ router.post('/api/orders', async (req, res) => {
       color: colors.includes(i.color) ? i.color : (colors[0] || ''),
       size: sizes.includes(String(i.size)) ? String(i.size) : (sizes[0] || ''),
       gift: i.gift ? 1 : 0, gift_msg: i.gift ? String(i.gift_msg || '').slice(0, 200) : '',
-      image: parseImages(p)[0] || ''
+      image: parseImages(p)[0] || '', cost: Number(p.cost) || 0
     });
   }
   for (const [id, q] of Object.entries(need)) {
@@ -197,14 +198,19 @@ router.post('/api/orders', async (req, res) => {
   }];
   for (const i of items) {
     stmts.push({
-      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?)',
-      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image]
+      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image, cost) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?,?)',
+      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image, i.cost]
     });
   }
   for (const [id, q] of Object.entries(need)) stmts.push({ sql: 'UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ? WHERE id = ?', args: [q, q, Number(id)] });
   if (cp.coupon) stmts.push({ sql: 'UPDATE coupons SET used = used + 1 WHERE id = ?', args: [cp.coupon.id] });
   await db.batch(stmts);
   console.log(`🛍️  طلب جديد ${code} — ${name} — ${money(total)}`);
+  // إشعار تلقائي لصاحب المتجر (إذا فعّلت CallMeBot) — بدون ما نأخّر الزبونة
+  if (s.notify_new_order === '1' && s.owner_whatsapp && s.owner_callmebot_key) {
+    const saved = await db.get('SELECT * FROM orders WHERE code = ?', [code]);
+    sendAuto(s.owner_whatsapp, s.owner_callmebot_key, ownerNewOrderMessage(saved, items, baseUrl(req))).catch(() => {});
+  }
   res.json({ ok: true, code, url: `/order/${code}?t=${orderToken(code)}` });
 });
 

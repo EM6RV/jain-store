@@ -2,9 +2,10 @@
 const { h, money, parseImages, STATUSES, fmtDate, waLink } = require('../lib/util');
 
 const NAV = [
-  ['dash', '/admin', '📊', 'الرئيسية'], ['orders', '/admin/orders', '🧾', 'الطلبات'], ['products', '/admin/products', '💍', 'المنتجات'],
+  ['dash', '/admin', '📊', 'الرئيسية'], ['orders', '/admin/orders', '🧾', 'الطلبات'], ['profits', '/admin/profits', '💰', 'الأرباح'], ['products', '/admin/products', '💍', 'المنتجات'],
   ['categories', '/admin/categories', '🗂️', 'التصنيفات'], ['cities', '/admin/cities', '🚚', 'المدن والتوصيل'], ['content', '/admin/content', '✏️', 'محتوى الموقع'],
-  ['photos', '/admin/photos', '📸', 'تصوير زبائن'], ['reviews', '/admin/reviews', '💬', 'آراء الزبونات'], ['coupons', '/admin/coupons', '🏷️', 'أكواد الخصم']
+  ['photos', '/admin/photos', '📸', 'تصوير زبائن'], ['reviews', '/admin/reviews', '💬', 'آراء الزبونات'], ['coupons', '/admin/coupons', '🏷️', 'أكواد الخصم'],
+  ['offices', '/admin/offices', '📦', 'مكاتب التوصيل والإشعارات'], ['password', '/admin/password', '🔑', 'تغيير كلمة السر']
 ];
 
 const head = (title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +13,7 @@ const head = (title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta ch
 <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=2"></head>`;
+<link rel="stylesheet" href="/css/admin.css?v=3"></head>`;
 
 const statusBadge = (st) => `<span class="status" style="--c:${(STATUSES[st] || {}).color || '#999'}">${(STATUSES[st] || {}).label || h(st)}</span>`;
 
@@ -32,7 +33,7 @@ function layout({ title, active, body, flash, newOrders }) {
   <div class="content">${body}</div>
 </div>
 <div class="side-overlay" data-toggle-side></div>
-<script src="/js/admin.js?v=2" defer></script>
+<script src="/js/admin.js?v=3" defer></script>
 </body></html>`;
 }
 
@@ -85,22 +86,23 @@ function dashboard({ today, pending, sales, delivered, days, top, recent, low })
 }
 
 const ordersTable = (orders) => orders.length ? `<div class="tbl-wrap"><table class="tbl">
-<thead><tr><th>رقم الطلب</th><th>الزبونة</th><th>المدينة</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead>
-<tbody>${orders.map(o => `<tr class="click" data-href="/admin/orders/${o.id}"><td><a href="/admin/orders/${o.id}" dir="ltr">${h(o.code)}</a></td><td>${h(o.name)}<br><small dir="ltr">${h(o.phone)}</small></td><td>${h(o.city)}</td><td><b>${money(o.total)}</b></td><td>${statusBadge(o.status)}</td><td><small>${fmtDate(o.created_at)}</small></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">لا توجد طلبات.</p>';
+<thead><tr><th>رقم الطلب</th><th>الزبونة</th><th>المدينة</th><th>الإجمالي</th><th>الحالة</th><th>المكتب</th><th>التاريخ</th></tr></thead>
+<tbody>${orders.map(o => `<tr class="click" data-href="/admin/orders/${o.id}"><td><a href="/admin/orders/${o.id}" dir="ltr">${h(o.code)}</a></td><td>${h(o.name)}<br><small dir="ltr">${h(o.phone)}</small></td><td>${h(o.city)}</td><td><b>${money(o.total)}</b></td><td>${statusBadge(o.status)}</td><td><small>${h(o.office_name || '—')}</small></td><td><small>${fmtDate(o.created_at)}</small></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">لا توجد طلبات.</p>';
 
 // ---------- الطلبات ----------
-function orders({ orders, st, q, counts }) {
+function orders({ orders, st, q, counts, office }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return `
 <div class="tabs">
   <a href="/admin/orders" class="${!st ? 'on' : ''}">الكل <b>${total}</b></a>
   ${Object.entries(STATUSES).map(([k, v]) => `<a href="/admin/orders?status=${k}" class="${st === k ? 'on' : ''}">${v.label} <b>${counts[k] || 0}</b></a>`).join('')}
 </div>
-<form class="search" method="get">${st ? `<input type="hidden" name="status" value="${h(st)}">` : ''}<input name="q" value="${h(q)}" placeholder="ابحثي برقم الطلب أو الاسم أو الهاتف"><button class="btn sm">بحث</button></form>
+${office ? `<p class="flash">طلبات مكتب <b>${h(office.name)}</b> — <a href="/admin/orders">عرض كل الطلبات</a></p>` : ''}
+<form class="search" method="get">${st ? `<input type="hidden" name="status" value="${h(st)}">` : ''}${office ? `<input type="hidden" name="office" value="${office.id}">` : ''}<input name="q" value="${h(q)}" placeholder="ابحثي برقم الطلب أو الاسم أو الهاتف"><button class="btn sm">بحث</button></form>
 <section class="card">${ordersTable(orders)}</section>`;
 }
 
-function order({ order: o, items }) {
+function order({ order: o, items, offices = [], suggested, links, ownerSet }) {
   const wa = waLink(o.phone, `مرحبا ${o.name} 💕 معك متجر JAIN بخصوص طلبك ${o.code}`);
   return `
 <div class="row-between wrap">
@@ -125,6 +127,7 @@ function order({ order: o, items }) {
     <p class="muted small">عند الإلغاء ترجع الكميات للمخزون تلقائياً.</p>
   </section>
 </div>
+${shipCard({ o, offices, suggested, links, ownerSet })}
 <section class="card">
   <h2>القطع</h2>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>القطعة</th><th>التفاصيل</th><th>السعر</th><th>الكمية</th><th>المجموع</th></tr></thead><tbody>
@@ -163,11 +166,12 @@ function products({ products, q }) {
   <form class="search" method="get"><input name="q" value="${h(q)}" placeholder="ابحثي عن منتج"><button class="btn sm">بحث</button></form>
   <a class="btn" href="/admin/products/new">+ منتج جديد</a>
 </div>
-<section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>المنتج</th><th>التصنيف</th><th>السعر</th><th>الكمية</th><th>مبيع</th><th>الحالة</th><th></th></tr></thead><tbody>
+<section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>المنتج</th><th>التصنيف</th><th>السعر</th><th>الربح</th><th>الكمية</th><th>مبيع</th><th>الحالة</th><th></th></tr></thead><tbody>
 ${products.map(p => `<tr>
   <td><img class="thumb" src="${h(parseImages(p)[0] || '/images/hero-box.jpg')}" alt=""></td>
   <td><a href="/admin/products/${p.id}"><b>${h(p.name)}</b></a>${p.pinned ? ' 📌' : ''}${p.badge ? `<br><small class="tag">${h(p.badge)}</small>` : ''}</td>
   <td>${h(p.cat || '—')}</td><td>${money(p.price)}${p.old_price ? `<br><s class="muted">${money(p.old_price)}</s>` : ''}</td>
+  <td>${p.cost ? `<b class="pos">${money(p.price - p.cost)}</b>` : '<small class="muted">حطي التكلفة</small>'}</td>
   <td class="${p.stock <= 0 ? 'neg' : p.stock <= 3 ? 'warn' : ''}">${p.stock}</td><td>${p.sold}</td>
   <td><form method="post" action="/admin/products/${p.id}/toggle"><button class="switch ${p.visible ? 'on' : ''}" title="إظهار/إخفاء">${p.visible ? 'ظاهر' : 'مخفي'}</button></form></td>
   <td class="nowrap"><a class="btn sm ghost" href="/admin/products/${p.id}">تعديل</a> <a class="btn sm ghost" href="/p/${encodeURIComponent(p.slug)}" target="_blank">عرض</a></td>
@@ -187,6 +191,8 @@ function productForm({ p, cats }) {
       <div class="grid2 tight">
         <label>السعر (د.ل) *<input type="number" step="0.5" min="0" name="price" required value="${h(p.price ?? '')}"></label>
         <label>السعر قبل الخصم<input type="number" step="0.5" min="0" name="old_price" value="${h(p.old_price ?? '')}" placeholder="اختياري"></label>
+        <label>سعر الشراء (التكلفة) 💰<input type="number" step="0.5" min="0" name="cost" value="${h(p.cost || '')}" placeholder="لحساب الأرباح — لا يظهر للزبائن" data-cost></label>
+        <label>ربحك من القطعة<output class="profit-out" data-profit-out>—</output></label>
         <label>الكمية المتوفرة<input type="number" min="0" name="stock" value="${h(p.stock ?? 0)}"></label>
         <label>التصنيف<select name="category_id"><option value="">بدون</option>${cats.map(c => `<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>${h(c.name)}</option>`).join('')}</select></label>
       </div>
@@ -348,4 +354,171 @@ ${coupons.map(c => `<tr><td dir="ltr"><b>${h(c.code)}</b></td><td>${c.type === '
 </tbody></table></div>${coupons.length ? '' : '<p class="muted">لا توجد أكواد.</p>'}</section>`;
 }
 
-module.exports = { layout, login, dashboard, orders, order, invoice, products, productForm, categories, cities, content, photos, reviews, coupons };
+
+// ---------- بطاقة التسليم لمكتب التوصيل ----------
+function shipCard({ o, offices, suggested, links, ownerSet }) {
+  if (o.status === 'cancelled') return '';
+  const autoNote = links && links.auto
+    ? `<p class="flash">📲 وصلت الرسالة تلقائياً ${links.auto.includes('o') ? 'للمكتب' : ''}${links.auto === 'om' ? ' و' : ''}${links.auto.includes('m') ? 'لك' : ''}.</p>` : '';
+  const sendBtns = links ? `
+    <div class="ship-done">
+      <p>🚚 الطلب عند: <b>${h(links.officeName || o.office_name)}</b>${o.shipped_at ? ` — ${fmtDate(o.shipped_at)}` : ''}</p>
+      ${autoNote}
+      <div class="actions">
+        ${links.office ? `<a class="btn wa" href="${h(links.office)}" target="_blank" rel="noopener">📦 إرسال التفاصيل للمكتب</a>` : '<span class="muted small">أضيفي رقم واتساب للمكتب من صفحة المكاتب</span>'}
+        ${links.owner ? `<a class="btn wa ghost-wa" href="${h(links.owner)}" target="_blank" rel="noopener">📲 إرسال نسخة لي</a>` : `<a class="small" href="/admin/offices">+ أضيفي رقمك لتصلك نسخة</a>`}
+      </div>
+    </div>` : '';
+  if (!offices.length) return `<section class="card ship"><h2>🚚 التسليم لمكتب التوصيل</h2>${sendBtns}<p class="muted">ما في مكاتب توصيل بعد. <a href="/admin/offices">أضيفي مكتب</a> حتى ترسلي له الطلبات برسالة جاهزة.</p></section>`;
+  return `<section class="card ship">
+  <h2>🚚 التسليم لمكتب التوصيل</h2>
+  ${sendBtns}
+  ${o.status === 'delivered' ? '' : `<form method="post" action="/admin/orders/${o.id}/ship" class="inline-form">
+    <select name="office_id" required>${offices.map(f => `<option value="${f.id}" ${(o.office_id ? o.office_id === f.id : suggested && suggested.id === f.id) ? 'selected' : ''}>${h(f.name)}${f.cities ? ' — ' + h(f.cities.split(',').slice(0, 3).join('، ')) : ''}</option>`).join('')}</select>
+    <button class="btn">${o.office_id ? 'تغيير المكتب وإعادة الإرسال' : 'تسليم الطلب للمكتب'}</button>
+  </form>`}
+  <p class="muted small">عند التسليم تتغير الحالة إلى "تم الشحن"، وتطلع لك أزرار ترسل تفاصيل الطلب للمكتب ونسخة لك على واتساب${ownerSet ? '' : ''}.</p>
+</section>`;
+}
+
+// ---------- مكاتب التوصيل والإشعارات ----------
+function offices({ offices, cities, s }) {
+  const cityChecks = (sel) => `<div class="city-checks">${cities.map(c => `<label class="check"><input type="checkbox" name="cities" value="${h(c.name)}" ${sel.includes(c.name) ? 'checked' : ''}> ${h(c.name)}</label>`).join('')}</div>`;
+  return `
+<section class="card">
+  <h2>📲 رقمك لاستلام الإشعارات</h2>
+  <form class="form" method="post" action="/admin/notify">
+    <div class="grid2 tight">
+      <label>رقم واتساب صاحب المتجر<input name="owner_whatsapp" value="${h(s.owner_whatsapp)}" placeholder="09XXXXXXXX" dir="ltr"></label>
+      <label>مفتاح CallMeBot <small>(اختياري — للإرسال التلقائي)</small><input name="owner_callmebot_key" value="${h(s.owner_callmebot_key)}" placeholder="مثل 123456" dir="ltr"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="notify_new_order" value="1" ${s.notify_new_order === '1' ? 'checked' : ''}> وصّلني رسالة تلقائية مع كل طلب جديد من الموقع (يحتاج المفتاح)</label>
+    <div class="form-actions"><button class="btn">حفظ</button>${s.owner_callmebot_key ? '<button class="btn ghost" name="test" value="1">حفظ وإرسال رسالة تجربة</button>' : ''}</div>
+  </form>
+  <details class="help"><summary>كيف أجيب مفتاح CallMeBot؟ (مجاني، مرة وحدة لكل رقم)</summary>
+    <ol>
+      <li>افتح موقع <b dir="ltr">callmebot.com</b> ← قسم <b>WhatsApp</b>، وخذ رقم البوت المكتوب هناك واحفظه في جهات الاتصال على الجوال اللي بيستقبل الرسائل.</li>
+      <li>أرسل له على واتساب هذه الرسالة بالضبط: <code dir="ltr">I allow callmebot to send me messages</code></li>
+      <li>بيرد عليك برسالة فيها <b>apikey</b> (أرقام). انسخها وحطها هنا.</li>
+    </ol>
+    <p class="muted small">بدون مفتاح كل شي يشتغل عادي: تضغط زر وينفتح واتساب برسالة جاهزة، وأنت تضغط إرسال.</p>
+  </details>
+</section>
+
+<section class="card">
+  <h2>➕ إضافة مكتب توصيل</h2>
+  <form class="form" method="post" action="/admin/offices">
+    <div class="grid2 tight">
+      <label>اسم المكتب<input name="name" required placeholder="مثل: مكتب الأمين للتوصيل"></label>
+      <label>رقم واتساب المكتب<input name="phone" placeholder="09XXXXXXXX" dir="ltr"></label>
+    </div>
+    <label>المدن اللي يغطيها <small>(حتى يقترحه النظام تلقائياً حسب مدينة الزبونة)</small></label>${cityChecks([])}
+    <label>مفتاح CallMeBot للمكتب <small>(اختياري — إذا المكتب فعّله تصله الرسائل تلقائياً)</small><input name="callmebot_key" dir="ltr"></label>
+    <button class="btn">إضافة المكتب</button>
+  </form>
+</section>
+
+${offices.map(f => {
+  const sel = String(f.cities || '').split(',').map(x => x.trim()).filter(Boolean);
+  return `<section class="card office ${f.active ? '' : 'off'}">
+  <form class="form" method="post" action="/admin/offices/${f.id}">
+    <div class="row-between wrap"><h2>🏢 ${h(f.name)}</h2>
+      <div class="office-stats"><span>${f.n} طلب</span>${f.pending_n ? `<span class="warn-pill">عنده ${f.pending_n} طلب لم يُسلّم — ${money(f.pending_t)}</span>` : ''}</div></div>
+    <div class="grid2 tight">
+      <label>اسم المكتب<input name="name" value="${h(f.name)}" required></label>
+      <label>رقم واتساب<input name="phone" value="${h(f.phone)}" dir="ltr"></label>
+    </div>
+    <label>المدن</label>${cityChecks(sel)}
+    <label>مفتاح CallMeBot<input name="callmebot_key" value="${h(f.callmebot_key)}" dir="ltr"></label>
+    <label class="check"><input type="checkbox" name="active" value="1" ${f.active ? 'checked' : ''}> مفعّل</label>
+    <div class="form-actions">
+      <button class="btn">حفظ</button>
+      ${f.callmebot_key && f.phone ? `<button class="btn ghost" formaction="/admin/offices/${f.id}/test">إرسال رسالة تجربة</button>` : ''}
+      <a class="btn ghost" href="/admin/orders?office=${f.id}">طلباته</a>
+      <button class="btn danger ghost" formaction="/admin/offices/${f.id}/delete" data-confirm="حذف المكتب؟ (الطلبات القديمة ما تنحذف)">حذف</button>
+    </div>
+  </form>
+</section>`;
+}).join('')}`;
+}
+
+// ---------- الأرباح ----------
+function profits({ r, done, expected, expenses, expTotal, perProduct, days, noCost }) {
+  const tabs = [['today', 'اليوم'], ['week', 'آخر 7 أيام'], ['month', 'هذا الشهر'], ['last', 'الشهر الماضي'], ['all', 'الكل']];
+  const back = `?period=${r.p}${r.p === 'custom' ? `&from=${r.from}&to=${r.to}` : ''}`;
+  const net = done.gross - expTotal;
+  const max = Math.max(1, ...days.map(d => Math.abs(d.g)));
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  return `
+<div class="tabs">
+  ${tabs.map(([k, t]) => `<a href="/admin/profits?period=${k}" class="${r.p === k ? 'on' : ''}">${t}</a>`).join('')}
+  <form class="custom-range" method="get"><input type="hidden" name="period" value="custom">
+    <input type="date" name="from" value="${h(r.from)}"><span>إلى</span><input type="date" name="to" value="${h(r.to)}"><button class="btn sm ${r.p === 'custom' ? '' : 'ghost'}">عرض</button></form>
+</div>
+${noCost.length ? `<div class="flash warn">⚠️ ${noCost.length} منتج بدون سعر شراء، فربحها يُحسب كأنها مجانية: ${noCost.slice(0, 5).map(p => `<a href="/admin/products/${p.id}">${h(p.name)}</a>`).join('، ')}${noCost.length > 5 ? '...' : ''}</div>` : ''}
+
+<div class="stats">
+  <div class="stat hi"><span>صافي الربح</span><b>${money(net)}</b><small>بعد التكلفة والمصاريف</small></div>
+  <div class="stat"><span>الربح من المبيعات</span><b>${money(done.gross)}</b><small>هامش ${pct(done.gross, done.revenue)}</small></div>
+  <div class="stat"><span>المبيعات (بدون التوصيل)</span><b>${money(done.revenue)}</b><small>${done.n} طلب تم توصيله</small></div>
+  <div class="stat"><span>المصاريف</span><b>${money(expTotal)}</b><small>${expenses.length} مصروف</small></div>
+</div>
+
+<div class="grid2">
+  <section class="card">
+    <h2>تفصيل الحساب</h2>
+    <table class="tbl calc"><tbody>
+      <tr><td>مبيعات القطع</td><td>${money(done.revenue + done.discount)}</td></tr>
+      ${done.discount ? `<tr><td>− خصومات الأكواد</td><td>${money(done.discount)}</td></tr>` : ''}
+      <tr><td>− تكلفة القطع (سعر الشراء)</td><td>${money(done.cost)}</td></tr>
+      <tr class="sub"><td>= الربح من المبيعات</td><td>${money(done.gross)}</td></tr>
+      <tr><td>− المصاريف</td><td>${money(expTotal)}</td></tr>
+      <tr class="grand"><td>= صافي الربح</td><td>${money(net)}</td></tr>
+    </tbody></table>
+    <p class="muted small">يُحسب فقط من الطلبات "تم التوصيل". رسوم التوصيل (${money(done.delivery)}) لا تدخل في الربح لأنها للمكتب.</p>
+  </section>
+  <section class="card">
+    <h2>⏳ أرباح متوقعة (لم تُحصّل بعد)</h2>
+    <p class="big">${money(expected.gross)}</p>
+    <p class="muted">${expected.n} طلب مؤكد / قيد التجهيز / عند المكتب — مبيعاتها ${money(expected.revenue)}، والمطلوب تحصيله من الزبائن ${money(expected.collected)}.</p>
+    ${days.length > 1 ? `<h3>الربح اليومي</h3><div class="bars">${days.slice(-31).map(d => `<div class="bar" title="${d.d}: ${money(d.g)}"><i style="height:${Math.max(2, Math.round(Math.abs(d.g) / max * 100))}%${d.g < 0 ? ';background:#C23B5A' : ''}"></i><span>${d.d.slice(8)}</span></div>`).join('')}</div>` : ''}
+  </section>
+</div>
+
+<section class="card">
+  <h2>ربح كل منتج</h2>
+  ${perProduct.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>المنتج</th><th>مباع</th><th>المبيعات</th><th>التكلفة</th><th>الربح</th><th>الهامش</th></tr></thead><tbody>
+  ${perProduct.map(p => `<tr><td>${h(p.name)}${p.nocost ? ' <small class="tag">بدون تكلفة</small>' : ''}</td><td>${p.q}</td><td>${money(p.rev)}</td><td>${money(p.cost)}</td><td><b class="${p.rev - p.cost < 0 ? 'neg' : 'pos'}">${money(p.rev - p.cost)}</b></td><td>${pct(p.rev - p.cost, p.rev)}</td></tr>`).join('')}
+  </tbody></table></div>` : '<p class="muted">ما في طلبات تم توصيلها في هذه الفترة.</p>'}
+</section>
+
+<section class="card">
+  <h2>المصاريف</h2>
+  <form class="inline-form" method="post" action="/admin/expenses">
+    <input type="hidden" name="back" value="${h(back)}">
+    <input name="title" placeholder="مثل: إعلان تيك توك، علب تغليف، بالونات" required>
+    <input name="amount" type="number" step="0.5" min="0" placeholder="المبلغ د.ل" required style="max-width:140px">
+    <input name="day" type="date" value="${h(r.to)}" style="max-width:170px">
+    <button class="btn">إضافة</button>
+  </form>
+  ${expenses.length ? `<div class="tbl-wrap"><table class="tbl"><tbody>${expenses.map(e => `<tr><td>${h(e.title)}</td><td>${h(e.day)}</td><td><b>${money(e.amount)}</b></td>
+    <td><form method="post" action="/admin/expenses/${e.id}/delete" data-confirm="حذف المصروف؟"><input type="hidden" name="back" value="${h(back)}"><button class="btn sm danger ghost">حذف</button></form></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">ما في مصاريف في هذه الفترة.</p>'}
+</section>`;
+}
+
+// ---------- تغيير كلمة السر ----------
+function password() {
+  return `
+<section class="card narrow-card">
+  <form class="form" method="post" action="/admin/password" autocomplete="off">
+    <label>كلمة السر الحالية<input type="password" name="current" required autocomplete="current-password"></label>
+    <label>كلمة السر الجديدة <small>(8 حروف أو أرقام على الأقل)</small><input type="password" name="new_password" required minlength="8" autocomplete="new-password"></label>
+    <label>أعيدي كتابة كلمة السر الجديدة<input type="password" name="confirm" required minlength="8" autocomplete="new-password"></label>
+    <button class="btn">تغيير كلمة السر</button>
+  </form>
+  <p class="muted small">بعد التغيير، أي جهاز ثاني مسجّل دخول للوحة بيطلع تلقائياً.<br>
+  نسيت كلمة السر؟ في Render أضف متغير <code dir="ltr">RESET_ADMIN_PASSWORD</code> بقيمة <code>1</code>، فترجع كلمة السر إلى قيمة <code dir="ltr">ADMIN_PASSWORD</code>. بعد الدخول احذف المتغير.</p>
+</section>`;
+}
+
+module.exports = { layout, login, dashboard, orders, order, invoice, products, productForm, categories, cities, content, photos, reviews, coupons, offices, profits, password };

@@ -6,6 +6,7 @@ const { db, getSettings, saveSettings, DEFAULT_SETTINGS } = require('../lib/db')
 const { upload, uploadMany } = require('../lib/uploads');
 const { slugify, parseImages, STATUSES } = require('../lib/util');
 const A = require('../views/admin');
+const N = require('../lib/notify');
 
 const ADMIN_PASSWORD = () => process.env.ADMIN_PASSWORD || 'jain2026';
 const attempts = new Map(); // حماية بسيطة من تخمين كلمة السر
@@ -14,9 +15,29 @@ module.exports = function (router) {
   const flash = (req, msg, type = 'ok') => { req.session.flash = { msg, type }; req.saveSession(); };
   const takeFlash = (req) => { const f = req.session.flash; if (f) { delete req.session.flash; req.saveSession(); } return f; };
 
+  // ---------- كلمة السر ----------
+  // أول مرة: كلمة السر من متغير ADMIN_PASSWORD في Render.
+  // بعد تغييرها من اللوحة: تُحفظ مشفّرة في قاعدة البيانات وتصبح هي المعتمدة.
+  const hashPw = (pw, salt = crypto.randomBytes(16).toString('hex')) => salt + ':' + crypto.scryptSync(String(pw), salt, 64).toString('hex');
+  const samePw = (pw, stored) => {
+    const [salt, hex] = String(stored).split(':');
+    if (!salt || !hex) return false;
+    const a = Buffer.from(hex, 'hex'), b = crypto.scryptSync(String(pw), salt, 64);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  };
+  async function checkPassword(pw) {
+    const s = await getSettings();
+    if (s.admin_password_hash) return samePw(pw, s.admin_password_hash);
+    const given = Buffer.from(String(pw)), real = Buffer.from(ADMIN_PASSWORD());
+    return given.length === real.length && crypto.timingSafeEqual(given, real);
+  }
+  const pwVersion = async () => (await getSettings()).admin_pw_ver || '0';
+
   // حماية كل صفحات اللوحة
-  const auth = (req, res, next) => {
+  const auth = async (req, res, next) => {
     if (!req.session.admin) return res.redirect('/admin/login');
+    // بعد تغيير كلمة السر، أي جهاز مسجّل بالكلمة القديمة يخرج تلقائياً
+    if ((req.session.pv || '0') !== await pwVersion()) { req.session = {}; req.saveSession(); return res.redirect('/admin/login'); }
     if (req.method === 'POST') {
       const origin = req.headers.origin;
       const host = req.headers['x-forwarded-host'] || req.headers.host;
@@ -34,20 +55,34 @@ module.exports = function (router) {
     if (req.session.admin) return res.redirect('/admin');
     res.html(A.login({ error: req.query.e ? 'كلمة السر غير صحيحة' : req.query.w ? 'محاولات كثيرة — انتظري 10 دقائق' : '' }));
   });
-  router.post('/admin/login', (req, res) => {
+  router.post('/admin/login', async (req, res) => {
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     const a = attempts.get(ip) || { n: 0, t: Date.now() };
     if (Date.now() - a.t > 10 * 60 * 1000) { a.n = 0; a.t = Date.now(); }
     if (a.n >= 8) return res.redirect('/admin/login?w=1');
-    const given = Buffer.from(String(req.body.password || ''));
-    const real = Buffer.from(ADMIN_PASSWORD());
-    const ok = given.length === real.length && crypto.timingSafeEqual(given, real);
-    if (!ok) { a.n++; attempts.set(ip, a); return res.redirect('/admin/login?e=1'); }
+    if (!(await checkPassword(req.body.password || ''))) { a.n++; attempts.set(ip, a); return res.redirect('/admin/login?e=1'); }
     attempts.delete(ip);
-    req.session = { admin: true }; req.saveSession();
+    req.session = { admin: true, pv: await pwVersion() }; req.saveSession();
     res.redirect('/admin');
   });
   router.post('/admin/logout', (req, res) => { req.session = {}; req.saveSession(); res.redirect('/admin/login'); });
+
+  // ---------- تغيير كلمة السر ----------
+  router.get('/admin/password', auth, async (req, res) => {
+    await render(req, res, 'تغيير كلمة السر', 'password', A.password());
+  });
+  router.post('/admin/password', auth, async (req, res) => {
+    const b = req.body;
+    if (!(await checkPassword(b.current || ''))) { flash(req, 'كلمة السر الحالية غير صحيحة', 'err'); return res.redirect('/admin/password'); }
+    const pw = String(b.new_password || '');
+    if (pw.length < 8) { flash(req, 'كلمة السر الجديدة لازم تكون 8 حروف أو أرقام على الأقل', 'err'); return res.redirect('/admin/password'); }
+    if (pw !== String(b.confirm || '')) { flash(req, 'كلمتا السر الجديدتان غير متطابقتين', 'err'); return res.redirect('/admin/password'); }
+    const ver = Date.now().toString(36);
+    await saveSettings({ admin_password_hash: hashPw(pw), admin_pw_ver: ver });
+    req.session = { admin: true, pv: ver, flash: { msg: 'تم تغيير كلمة السر ✓ — أي جهاز ثاني مسجّل دخول بيطلع تلقائياً', type: 'ok' } };
+    req.saveSession();
+    res.redirect('/admin/password');
+  });
 
   // ---------- الرئيسية / الإحصائيات ----------
   router.get('/admin', auth, async (req, res) => {
@@ -100,13 +135,13 @@ module.exports = function (router) {
       String(b.name || '').trim(), await uniqueSlug(b.slug || b.name, id), b.description || '',
       Number(b.price) || 0, b.old_price ? Number(b.old_price) : null, b.category_id ? Number(b.category_id) : null,
       b.colors || '', b.sizes || '', parseInt(b.stock, 10) || 0, b.badge || '', JSON.stringify(images), video,
-      b.visible ? 1 : 0, b.pinned ? 1 : 0
+      b.visible ? 1 : 0, b.pinned ? 1 : 0, Number(b.cost) || 0
     ];
     if (id) {
-      await db.run(`UPDATE products SET name=?, slug=?, description=?, price=?, old_price=?, category_id=?, colors=?, sizes=?, stock=?, badge=?, images=?, video=?, visible=?, pinned=? WHERE id=?`, [...row, id]);
+      await db.run(`UPDATE products SET name=?, slug=?, description=?, price=?, old_price=?, category_id=?, colors=?, sizes=?, stock=?, badge=?, images=?, video=?, visible=?, pinned=?, cost=? WHERE id=?`, [...row, id]);
       return id;
     }
-    const r = await db.run(`INSERT INTO products (name, slug, description, price, old_price, category_id, colors, sizes, stock, badge, images, video, visible, pinned) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, row);
+    const r = await db.run(`INSERT INTO products (name, slug, description, price, old_price, category_id, colors, sizes, stock, badge, images, video, visible, pinned, cost) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, row);
     return r.lastId;
   }
   router.post('/admin/products/new', auth, async (req, res) => {
@@ -162,15 +197,30 @@ module.exports = function (router) {
     const where = []; const args = [];
     if (st) { where.push('status = ?'); args.push(st); }
     if (q) { where.push('(code LIKE ? OR name LIKE ? OR phone LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+    const office = req.query.office ? await db.get('SELECT * FROM offices WHERE id = ?', [Number(req.query.office)]) : null;
+    if (office) { where.push('office_id = ?'); args.push(office.id); }
     const orders = await db.all(`SELECT o.*, (SELECT SUM(qty) FROM order_items WHERE order_id = o.id) AS items FROM orders o ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT 300`, args);
     const counts = Object.fromEntries((await db.all('SELECT status, COUNT(*) AS n FROM orders GROUP BY status')).map(r => [r.status, r.n]));
-    await render(req, res, 'الطلبات', 'orders', A.orders({ orders, st, q, counts }));
+    await render(req, res, 'الطلبات', 'orders', A.orders({ orders, st, q, counts, office }));
   });
   router.get('/admin/orders/:id', auth, async (req, res) => {
     const order = await db.get('SELECT * FROM orders WHERE id = ?', [Number(req.params.id)]);
     if (!order) return res.redirect('/admin/orders');
     const items = await db.all('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
-    await render(req, res, 'طلب ' + order.code, 'orders', A.order({ order, items }));
+    const offices = await db.all('SELECT * FROM offices WHERE active = 1 ORDER BY name');
+    const s = await getSettings();
+    // اقتراح المكتب حسب مدينة الزبونة
+    const suggested = offices.find(o => String(o.cities || '').split(',').map(x => x.trim()).includes(order.city)) || offices[0];
+    let links = null;
+    if (order.office_id) {
+      const office = await db.get('SELECT * FROM offices WHERE id = ?', [order.office_id]) || { name: order.office_name, phone: '' };
+      links = {
+        office: office.phone ? N.waLink(office.phone, N.officeMessage(order, items, s)) : '',
+        owner: s.owner_whatsapp ? N.waLink(s.owner_whatsapp, N.ownerShippedMessage(order, items, s, office)) : '',
+        officeName: office.name, auto: req.query.auto || ''
+      };
+    }
+    await render(req, res, 'طلب ' + order.code, 'orders', A.order({ order, items, offices, suggested, links, ownerSet: !!s.owner_whatsapp }));
   });
   router.get('/admin/orders/:id/invoice', auth, async (req, res) => {
     const order = await db.get('SELECT * FROM orders WHERE id = ?', [Number(req.params.id)]);
@@ -184,6 +234,8 @@ module.exports = function (router) {
     if (order && STATUSES[to] && order.status !== to) {
       const items = await db.all('SELECT product_id, qty FROM order_items WHERE order_id = ?', [id]);
       const stmts = [{ sql: 'UPDATE orders SET status = ? WHERE id = ?', args: [to, id] }];
+      if (to === 'delivered') stmts.push({ sql: "UPDATE orders SET delivered_at = CURRENT_TIMESTAMP WHERE id = ?", args: [id] });
+      if (to === 'shipped' && !order.shipped_at) stmts.push({ sql: "UPDATE orders SET shipped_at = CURRENT_TIMESTAMP WHERE id = ?", args: [id] });
       // إرجاع الكمية للمخزون عند الإلغاء، وخصمها إذا رجع الطلب من الإلغاء
       if (to === 'cancelled') items.forEach(i => stmts.push({ sql: 'UPDATE products SET stock = stock + ?, sold = MAX(0, sold - ?) WHERE id = ?', args: [i.qty, i.qty, i.product_id] }));
       if (order.status === 'cancelled') items.forEach(i => stmts.push({ sql: 'UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ? WHERE id = ?', args: [i.qty, i.qty, i.product_id] }));
@@ -196,6 +248,124 @@ module.exports = function (router) {
     const id = Number(req.params.id);
     await db.batch([{ sql: 'DELETE FROM order_items WHERE order_id = ?', args: [id] }, { sql: 'DELETE FROM orders WHERE id = ?', args: [id] }]);
     flash(req, 'تم حذف الطلب'); res.redirect('/admin/orders');
+  });
+
+  // ---------- تسليم الطلب لمكتب التوصيل ----------
+  router.post('/admin/orders/:id/ship', auth, async (req, res) => {
+    const id = Number(req.params.id);
+    const order = await db.get('SELECT * FROM orders WHERE id = ?', [id]);
+    const office = await db.get('SELECT * FROM offices WHERE id = ?', [Number(req.body.office_id)]);
+    if (!order || !office) { flash(req, 'اختاري مكتب التوصيل أولاً', 'err'); return res.redirect('/admin/orders/' + id); }
+    if (order.status === 'cancelled') { flash(req, 'هذا الطلب ملغي', 'err'); return res.redirect('/admin/orders/' + id); }
+    await db.run(`UPDATE orders SET status = CASE WHEN status = 'delivered' THEN status ELSE 'shipped' END, office_id = ?, office_name = ?, shipped_at = COALESCE(shipped_at, CURRENT_TIMESTAMP) WHERE id = ?`, [office.id, office.name, id]);
+    const fresh = await db.get('SELECT * FROM orders WHERE id = ?', [id]);
+    const items = await db.all('SELECT * FROM order_items WHERE order_id = ?', [id]);
+    const s = await getSettings();
+    // إرسال تلقائي إذا كانت المفاتيح موجودة
+    const [a, b] = await Promise.all([
+      N.sendAuto(office.phone, office.callmebot_key, N.officeMessage(fresh, items, s)),
+      N.sendAuto(s.owner_whatsapp, s.owner_callmebot_key, N.ownerShippedMessage(fresh, items, s, office))
+    ]);
+    const auto = (a.sent ? 'o' : '') + (b.sent ? 'm' : '');
+    flash(req, `تم تسليم الطلب إلى: ${office.name} ✓`);
+    res.redirect(`/admin/orders/${id}?auto=${auto}`);
+  });
+
+  // ---------- مكاتب التوصيل والإشعارات ----------
+  router.get('/admin/offices', auth, async (req, res) => {
+    const offices = await db.all(`SELECT f.*, (SELECT COUNT(*) FROM orders o WHERE o.office_id = f.id) AS n,
+      (SELECT COUNT(*) FROM orders o WHERE o.office_id = f.id AND o.status = 'shipped') AS pending_n,
+      (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.office_id = f.id AND o.status = 'shipped') AS pending_t
+      FROM offices f ORDER BY f.active DESC, f.name`);
+    const cities = await db.all('SELECT name FROM cities WHERE active = 1 ORDER BY sort, name');
+    await render(req, res, 'مكاتب التوصيل والإشعارات', 'offices', A.offices({ offices, cities, s: await getSettings() }));
+  });
+  const officeRow = (b) => [String(b.name || '').trim(), String(b.phone || '').trim(), [].concat(b.cities || []).join(','), String(b.callmebot_key || '').trim()];
+  router.post('/admin/offices', auth, async (req, res) => {
+    if (!String(req.body.name || '').trim()) { flash(req, 'اكتبي اسم المكتب', 'err'); return res.redirect('/admin/offices'); }
+    await db.run('INSERT INTO offices (name, phone, cities, callmebot_key) VALUES (?,?,?,?)', officeRow(req.body));
+    flash(req, 'تمت إضافة المكتب ✓'); res.redirect('/admin/offices');
+  });
+  router.post('/admin/offices/:id', auth, async (req, res) => {
+    await db.run('UPDATE offices SET name = ?, phone = ?, cities = ?, callmebot_key = ?, active = ? WHERE id = ?', [...officeRow(req.body), req.body.active ? 1 : 0, Number(req.params.id)]);
+    flash(req, 'تم حفظ المكتب ✓'); res.redirect('/admin/offices');
+  });
+  router.post('/admin/offices/:id/delete', auth, async (req, res) => {
+    await db.run('DELETE FROM offices WHERE id = ?', [Number(req.params.id)]);
+    flash(req, 'تم حذف المكتب'); res.redirect('/admin/offices');
+  });
+  router.post('/admin/offices/:id/test', auth, async (req, res) => {
+    const o = await db.get('SELECT * FROM offices WHERE id = ?', [Number(req.params.id)]);
+    const r = o ? await N.sendAuto(o.phone, o.callmebot_key, `رسالة تجربة من متجر ${(await getSettings()).store_name} ✅`) : { sent: false };
+    flash(req, r.sent ? 'وصلت رسالة التجربة للمكتب ✓' : 'ما وصلت الرسالة — تأكدي من الرقم والمفتاح', r.sent ? 'ok' : 'err');
+    res.redirect('/admin/offices');
+  });
+  router.post('/admin/notify', auth, async (req, res) => {
+    const b = req.body;
+    await saveSettings({ owner_whatsapp: String(b.owner_whatsapp || '').trim(), owner_callmebot_key: String(b.owner_callmebot_key || '').trim(), notify_new_order: b.notify_new_order ? '1' : '0' });
+    if (b.test) {
+      const s = await getSettings();
+      const r = await N.sendAuto(s.owner_whatsapp, s.owner_callmebot_key, `رسالة تجربة من متجر ${s.store_name} ✅ الإشعارات شغالة`);
+      flash(req, r.sent ? 'تم الحفظ ووصلتك رسالة التجربة ✓' : 'تم الحفظ، لكن ما وصلت رسالة التجربة — تأكدي من الرقم والمفتاح', r.sent ? 'ok' : 'err');
+    } else flash(req, 'تم حفظ الإشعارات ✓');
+    res.redirect('/admin/offices');
+  });
+
+  // ---------- الأرباح ----------
+  function periodRange(q) {
+    const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10); // توقيت ليبيا
+    const addDays = (d, n) => new Date(Date.parse(d) + n * 86400e3).toISOString().slice(0, 10);
+    const p = q.period || 'month';
+    if (p === 'today') return { p, from: today, to: today };
+    if (p === 'week') return { p, from: addDays(today, -6), to: today };
+    if (p === 'last') { const f = new Date(today); f.setUTCDate(1); const to = addDays(f.toISOString().slice(0, 10), -1); return { p, from: to.slice(0, 8) + '01', to }; }
+    if (p === 'all') return { p, from: '2000-01-01', to: today };
+    if (p === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(q.from || '') && /^\d{4}-\d{2}-\d{2}$/.test(q.to || '')) return { p, from: q.from, to: q.to };
+    return { p: 'month', from: today.slice(0, 8) + '01', to: today };
+  }
+  router.get('/admin/profits', auth, async (req, res) => {
+    const r = periodRange(req.query);
+    // المحقق = طلبات تم توصيلها. المتوقع = طلبات مؤكدة/قيد التجهيز/مشحونة لم تُحصّل بعد
+    const sumFor = async (statuses) => {
+      const ph = statuses.map(() => '?').join(',');
+      const row = await db.get(`SELECT COUNT(DISTINCT o.id) AS n,
+          COALESCE(SUM(oi.price * oi.qty), 0) AS items,
+          COALESCE(SUM(oi.qty * COALESCE(NULLIF(oi.cost, 0), p.cost, 0)), 0) AS cost
+        FROM orders o JOIN order_items oi ON oi.order_id = o.id LEFT JOIN products p ON p.id = oi.product_id
+        WHERE o.status IN (${ph}) AND date(o.created_at, '+2 hours') BETWEEN ? AND ?`, [...statuses, r.from, r.to]);
+      const extra = await db.get(`SELECT COALESCE(SUM(subtotal),0) AS sub, COALESCE(SUM(discount),0) AS disc, COALESCE(SUM(delivery),0) AS del, COALESCE(SUM(total),0) AS total
+        FROM orders WHERE status IN (${ph}) AND date(created_at, '+2 hours') BETWEEN ? AND ?`, [...statuses, r.from, r.to]);
+      const revenue = extra.sub - extra.disc; // بدون التوصيل لأنه للمكتب
+      return { n: row.n, revenue, cost: row.cost, gross: revenue - row.cost, discount: extra.disc, delivery: extra.del, collected: extra.total };
+    };
+    const done = await sumFor(['delivered']);
+    const expected = await sumFor(['confirmed', 'preparing', 'shipped']);
+    const expenses = await db.all('SELECT * FROM expenses WHERE day BETWEEN ? AND ? ORDER BY day DESC, id DESC', [r.from, r.to]);
+    const expTotal = expenses.reduce((a, e) => a + e.amount, 0);
+    const perProduct = await db.all(`SELECT oi.name, SUM(oi.qty) AS q, SUM(oi.price * oi.qty) AS rev,
+        SUM(oi.qty * COALESCE(NULLIF(oi.cost, 0), p.cost, 0)) AS cost,
+        SUM(CASE WHEN COALESCE(NULLIF(oi.cost, 0), p.cost, 0) = 0 THEN 1 ELSE 0 END) AS nocost
+      FROM orders o JOIN order_items oi ON oi.order_id = o.id LEFT JOIN products p ON p.id = oi.product_id
+      WHERE o.status = 'delivered' AND date(o.created_at, '+2 hours') BETWEEN ? AND ?
+      GROUP BY oi.product_id, oi.name ORDER BY (SUM(oi.price * oi.qty) - SUM(oi.qty * COALESCE(NULLIF(oi.cost, 0), p.cost, 0))) DESC`, [r.from, r.to]);
+    const days = await db.all(`SELECT date(o.created_at, '+2 hours') AS d,
+        SUM(oi.price * oi.qty) - SUM(oi.qty * COALESCE(NULLIF(oi.cost, 0), p.cost, 0)) AS g
+      FROM orders o JOIN order_items oi ON oi.order_id = o.id LEFT JOIN products p ON p.id = oi.product_id
+      WHERE o.status = 'delivered' AND date(o.created_at, '+2 hours') BETWEEN ? AND ? GROUP BY d ORDER BY d`, [r.from, r.to]);
+    const noCost = await db.all('SELECT id, name FROM products WHERE COALESCE(cost, 0) = 0 ORDER BY name');
+    await render(req, res, 'الأرباح', 'profits', A.profits({ r, done, expected, expenses, expTotal, perProduct, days, noCost }));
+  });
+  router.post('/admin/expenses', auth, async (req, res) => {
+    const b = req.body; const amount = Number(b.amount);
+    const back = '/admin/profits' + (b.back || '');
+    if (!String(b.title || '').trim() || !(amount > 0)) { flash(req, 'اكتبي وصف المصروف والمبلغ', 'err'); return res.redirect(back); }
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(b.day || '') ? b.day : new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+    await db.run('INSERT INTO expenses (title, amount, day) VALUES (?,?,?)', [b.title.trim(), amount, day]);
+    flash(req, 'تمت إضافة المصروف ✓'); res.redirect(back);
+  });
+  router.post('/admin/expenses/:id/delete', auth, async (req, res) => {
+    await db.run('DELETE FROM expenses WHERE id = ?', [Number(req.params.id)]);
+    flash(req, 'تم حذف المصروف'); res.redirect('/admin/profits' + (req.body.back || ''));
   });
 
   // ---------- المدن والتوصيل ----------
