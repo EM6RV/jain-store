@@ -28,17 +28,67 @@
     }
   });
 
-  // معاينة الصور قبل الرفع
-  $$('input[data-preview]').forEach(inp => inp.addEventListener('change', () => {
-    const box = document.querySelector('[data-preview-list]'); if (!box) return;
-    box.innerHTML = '';
-    Array.from(inp.files).forEach(f => { const img = document.createElement('img'); img.src = URL.createObjectURL(f); box.append(img); });
+  // ---------- تصغير الصور قبل الرفع ----------
+  // الصور تُحفظ في قاعدة البيانات، فنصغّرها هنا (أقصى عرض 1600px، جودة 82%) لتبقى خفيفة وسريعة
+  const MAX_SIDE = 1600, QUALITY = 0.82;
+  const pending = new Set();
+  function loadImage(file) {
+    return new Promise((ok, bad) => { const img = new Image(); img.onload = () => ok(img); img.onerror = bad; img.src = URL.createObjectURL(file); });
+  }
+  async function shrink(file, keepPng) {
+    if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+    if (keepPng && file.type === 'image/png' && file.size < 1.5 * 1024 * 1024) return file; // الشعار يبقى PNG شفاف
+    const img = await loadImage(file);
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    if (scale === 1 && file.size < 600 * 1024) return file;
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext('2d');
+    if (keepPng && file.type === 'image/png') {
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      return new File([blob], file.name.replace(/\.\w+$/, '') + '.png', { type: 'image/png' });
+    }
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', QUALITY));
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  }
+  function label(inp, text) {
+    const lbl = inp.closest('.file-btn, .drop'); if (!lbl) return;
+    lbl.classList.add('has'); lbl.firstChild.textContent = text + ' ';
+  }
+  $$('input[type=file]').forEach(inp => inp.addEventListener('change', () => {
+    if (!inp.files.length) return;
+    const isImages = (inp.accept || '').startsWith('image');
+    const job = (async () => {
+      let files = Array.from(inp.files);
+      if (isImages) {
+        label(inp, '⏳ جاري تجهيز الصور...');
+        try {
+          files = await Promise.all(files.map(f => shrink(f, inp.name === 'logo_image')));
+          const dt = new DataTransfer(); files.forEach(f => dt.items.add(f)); inp.files = dt.files;
+        } catch (e) { /* إذا فشل التصغير نرفع الأصل */ }
+      } else if (files[0].size > 8 * 1024 * 1024) {
+        alert('الفيديو أكبر من 8 ميغا — اختاري مقطعاً أقصر أو اضغطيه أولاً');
+        inp.value = ''; return;
+      }
+      label(inp, '✓ ' + (files.length > 1 ? files.length + ' ملفات' : files[0].name));
+      if (inp.hasAttribute('data-preview')) {
+        const box = document.querySelector('[data-preview-list]');
+        if (box) { box.innerHTML = ''; files.forEach(f => { const img = document.createElement('img'); img.src = URL.createObjectURL(f); box.append(img); }); }
+      }
+    })();
+    pending.add(job); job.finally(() => pending.delete(job));
   }));
-
-  // اسم الملف المختار في أزرار الرفع
-  $$('.file-btn input, .drop input:not([data-preview])').forEach(inp => inp.addEventListener('change', () => {
-    const lbl = inp.parentElement; if (inp.files.length) { lbl.classList.add('has'); lbl.firstChild.textContent = '✓ ' + (inp.files.length > 1 ? inp.files.length + ' ملفات' : inp.files[0].name) + ' '; }
-  }));
+  // لا نرسل النموذج قبل انتهاء تصغير الصور
+  document.addEventListener('submit', async (e) => {
+    if (!pending.size || e.defaultPrevented) return;
+    e.preventDefault();
+    const form = e.target, sub = e.submitter;
+    await Promise.all(pending);
+    form.requestSubmit(sub);
+  }, true);
 
   // منع الإرسال المزدوج
   document.addEventListener('submit', (e) => {

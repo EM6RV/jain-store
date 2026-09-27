@@ -12,7 +12,7 @@ const head = (title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta ch
 <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=1"></head>`;
+<link rel="stylesheet" href="/css/admin.css?v=2"></head>`;
 
 const statusBadge = (st) => `<span class="status" style="--c:${(STATUSES[st] || {}).color || '#999'}">${(STATUSES[st] || {}).label || h(st)}</span>`;
 
@@ -32,7 +32,7 @@ function layout({ title, active, body, flash, newOrders }) {
   <div class="content">${body}</div>
 </div>
 <div class="side-overlay" data-toggle-side></div>
-<script src="/js/admin.js?v=1" defer></script>
+<script src="/js/admin.js?v=2" defer></script>
 </body></html>`;
 }
 
@@ -206,11 +206,11 @@ function productForm({ p, cats }) {
         ${imgs.map(src => `<div class="img-item"><img src="${h(src)}" alt=""><input type="hidden" name="keep_images" value="${h(src)}">
           <div class="img-tools"><button type="button" data-move="-1" title="قبل">→</button><button type="button" data-move="1" title="بعد">←</button><button type="button" data-remove title="حذف">✕</button></div></div>`).join('')}
       </div>
-      <label class="drop">📷 أضيفي صور (يمكن اختيار أكثر من صورة)<input type="file" name="images" accept="image/*" multiple data-preview></label>
+      <label class="drop">📷 أضيفي صور (يمكن اختيار أكثر من صورة — تُصغَّر تلقائياً)<input type="file" name="images" accept="image/*" multiple data-preview></label>
       <div class="img-list preview" data-preview-list></div>
       <h3>فيديو قصير <small class="muted">(اختياري)</small></h3>
       ${p.video ? `<video src="${h(p.video)}" controls class="vid"></video><input type="hidden" name="keep_video" value="${h(p.video)}"><label class="check"><input type="checkbox" name="remove_video" value="1"> حذف الفيديو</label>` : ''}
-      <label class="drop">🎬 رفع فيديو (mp4)<input type="file" name="video" accept="video/mp4,video/webm,video/quicktime"></label>
+      <label class="drop">🎬 رفع فيديو mp4 (حتى 8 ميغا — مقطع قصير)<input type="file" name="video" accept="video/mp4,video/webm,video/quicktime"></label>
     </div>
   </div>
   <div class="form-actions">
@@ -262,12 +262,11 @@ function cities({ cities }) {
 }
 
 // ---------- المحتوى ----------
-function content({ s, products, cloud }) {
+function content({ s, products }) {
   const f = (k, label, rows) => rows
     ? `<label>${label}<textarea name="${k}" rows="${rows}">${h(s[k])}</textarea></label>`
     : `<label>${label}<input name="${k}" value="${h(s[k])}"></label>`;
   return `
-${cloud ? '' : '<div class="flash warn">ℹ️ الصور تُحفظ حالياً على السيرفر نفسه. على Render المجاني ستُمسح عند إعادة التشغيل — أضيفي مفاتيح Cloudinary (الشرح في README).</div>'}
 <form class="form" method="post" action="/admin/content" enctype="multipart/form-data">
   <section class="card"><h2>معلومات التواصل</h2><div class="grid2 tight">
     ${f('store_name', 'اسم المتجر')}${f('whatsapp', 'رقم واتساب (مثال: 0912345678)')}${f('instagram', 'رابط انستغرام')}${f('tiktok', 'رابط تيك توك')}

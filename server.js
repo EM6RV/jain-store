@@ -22,6 +22,7 @@ const { db, init, getSettings } = require('./lib/db');
 const { layout } = require('./views/layout');
 const V = require('./views/store');
 const { money, normalizePhone, waLink, orderCode, orderToken, parseImages, list } = require('./lib/util');
+const { serveMedia } = require('./lib/uploads');
 
 const PUBLIC = path.join(__dirname, 'public');
 const router = new Router();
@@ -221,6 +222,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   try {
+    if (req.method === 'GET' && req.path.startsWith('/media/')) return await serveMedia(req, res);
     if (req.method === 'GET' && /\.[a-z0-9]{2,5}$/i.test(req.path) && !req.path.endsWith('.xml') && !req.path.endsWith('.txt')) {
       if (serveStatic(PUBLIC, req, res, req.path)) return;
       res.writeHead(404); return res.end();

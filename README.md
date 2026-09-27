@@ -55,12 +55,10 @@
 
 الجداول والمنتجات التجريبية تنضاف تلقائياً في أول تشغيل.
 
-## 3) Cloudinary للصور (مجاناً — مهم)
+## 3) الصور
 
-Render المجاني يمسح أي ملف مرفوع عند إعادة التشغيل، لذلك الصور اللي ترفعها من اللوحة لازم تروح لـ Cloudinary:
-
-1. سجّل في https://cloudinary.com
-2. من الـ Dashboard انسخ: **Cloud name** و **API Key** و **API Secret**
+الصور اللي ترفعها من لوحة التحكم تنحفظ **داخل قاعدة Turso نفسها**، فما تنمسح عند إعادة تشغيل Render ولا تحتاج أي خدمة خارجية.
+لوحة التحكم تصغّر كل صورة تلقائياً قبل الرفع (أقصى عرض 1600px) حتى يبقى الموقع سريعاً. الفيديو مسموح حتى 8 ميغا.
 
 ## 4) الرفع على GitHub
 
@@ -94,9 +92,6 @@ git push -u origin main
 | `SESSION_SECRET` | أي نص طويل عشوائي |
 | `TURSO_DATABASE_URL` | من Turso |
 | `TURSO_AUTH_TOKEN` | من Turso |
-| `CLOUDINARY_CLOUD_NAME` | من Cloudinary |
-| `CLOUDINARY_API_KEY` | من Cloudinary |
-| `CLOUDINARY_API_SECRET` | من Cloudinary |
 | `NODE_VERSION` | `22` |
 
 5. اضغط **Create Web Service** وانتظر حتى يظهر Live ✅
@@ -132,7 +127,7 @@ jain-store/
 ├── lib/
 │   ├── db.js            ← قاعدة البيانات (Turso أو local.db) + الجداول + البيانات الأولية
 │   ├── http.js          ← الراوتر، الجلسات، رفع الملفات
-│   ├── uploads.js       ← رفع الصور (Cloudinary أو محلياً)
+│   ├── uploads.js       ← رفع الصور وحفظها في قاعدة البيانات
 │   └── util.js          ← أدوات: السعر، رقم الهاتف، واتساب، الحالات
 ├── views/
 │   ├── layout.js        ← الهيدر والفوتر والسلة الجانبية

@@ -3,7 +3,7 @@
 // ===============================================
 const crypto = require('node:crypto');
 const { db, getSettings, saveSettings, DEFAULT_SETTINGS } = require('../lib/db');
-const { upload, uploadMany, hasCloudinary } = require('../lib/uploads');
+const { upload, uploadMany } = require('../lib/uploads');
 const { slugify, parseImages, STATUSES } = require('../lib/util');
 const A = require('../views/admin');
 
@@ -226,7 +226,7 @@ module.exports = function (router) {
   router.get('/admin/content', auth, async (req, res) => {
     const s = await getSettings();
     const products = await db.all('SELECT id, name FROM products ORDER BY name');
-    await render(req, res, 'محتوى الموقع', 'content', A.content({ s, products, cloud: hasCloudinary() }));
+    await render(req, res, 'محتوى الموقع', 'content', A.content({ s, products }));
   });
   router.post('/admin/content', auth, async (req, res) => {
     const b = req.body; const out = {};
