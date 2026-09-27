@@ -1,0 +1,14 @@
+{
+  "name": "jain-store",
+  "version": "1.0.0",
+  "description": "متجر JAIN للإكسسوارات — متجر إلكتروني عربي مع لوحة تحكم (بدون أي مكتبات خارجية)",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

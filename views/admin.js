@@ -1,0 +1,352 @@
+// صفحات لوحة التحكم
+const { h, money, parseImages, STATUSES, fmtDate, waLink } = require('../lib/util');
+
+const NAV = [
+  ['dash', '/admin', '📊', 'الرئيسية'], ['orders', '/admin/orders', '🧾', 'الطلبات'], ['products', '/admin/products', '💍', 'المنتجات'],
+  ['categories', '/admin/categories', '🗂️', 'التصنيفات'], ['cities', '/admin/cities', '🚚', 'المدن والتوصيل'], ['content', '/admin/content', '✏️', 'محتوى الموقع'],
+  ['photos', '/admin/photos', '📸', 'تصوير زبائن'], ['reviews', '/admin/reviews', '💬', 'آراء الزبونات'], ['coupons', '/admin/coupons', '🏷️', 'أكواد الخصم']
+];
+
+const head = (title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${h(title)} | لوحة JAIN</title><meta name="robots" content="noindex">
+<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css?v=1"></head>`;
+
+const statusBadge = (st) => `<span class="status" style="--c:${(STATUSES[st] || {}).color || '#999'}">${(STATUSES[st] || {}).label || h(st)}</span>`;
+
+function layout({ title, active, body, flash, newOrders }) {
+  return `${head(title)}<body>
+<aside class="side" id="side">
+  <a href="/admin" class="side-logo"><img src="/images/logo.png" alt="JAIN" height="44"><span>لوحة التحكم</span></a>
+  <nav>${NAV.map(([k, u, i, t]) => `<a href="${u}" class="${active === k ? 'on' : ''}"><span>${i}</span>${t}${k === 'orders' && newOrders ? `<b class="pill">${newOrders}</b>` : ''}</a>`).join('')}</nav>
+  <div class="side-foot">
+    <a href="/" target="_blank">🛍️ عرض المتجر</a>
+    <form method="post" action="/admin/logout"><button>🚪 تسجيل الخروج</button></form>
+  </div>
+</aside>
+<div class="main">
+  <header class="top"><button class="menu-btn" data-toggle-side aria-label="القائمة">☰</button><h1>${h(title)}</h1></header>
+  ${flash ? `<div class="flash ${flash.type === 'err' ? 'err' : ''}">${h(flash.msg)}</div>` : ''}
+  <div class="content">${body}</div>
+</div>
+<div class="side-overlay" data-toggle-side></div>
+<script src="/js/admin.js?v=1" defer></script>
+</body></html>`;
+}
+
+function login({ error }) {
+  return `${head('تسجيل الدخول')}<body class="login-body">
+<form class="login" method="post" action="/admin/login">
+  <img src="/images/logo.png" alt="JAIN" width="180">
+  <h1>لوحة التحكم</h1>
+  ${error ? `<p class="flash err">${h(error)}</p>` : ''}
+  <label>كلمة السر<input type="password" name="password" required autofocus autocomplete="current-password"></label>
+  <button class="btn">دخول</button>
+  <a href="/" class="muted">← الرجوع للمتجر</a>
+</form></body></html>`;
+}
+
+// ---------- الإحصائيات ----------
+function dashboard({ today, pending, sales, delivered, days, top, recent, low }) {
+  // تعبئة آخر 14 يوم
+  const map = Object.fromEntries(days.map(d => [d.d, d]));
+  const series = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(Date.now() + 2 * 3600e3 - i * 86400e3).toISOString().slice(0, 10);
+    series.push({ d, n: map[d] ? map[d].n : 0, t: map[d] ? map[d].t : 0 });
+  }
+  const max = Math.max(1, ...series.map(x => x.t));
+  return `
+<div class="stats">
+  <div class="stat"><span>طلبات اليوم</span><b>${today.n}</b><small>${money(today.t)}</small></div>
+  <div class="stat hi"><span>طلبات جديدة تنتظرك</span><b>${pending.n}</b><a href="/admin/orders?status=new">عرضها ←</a></div>
+  <div class="stat"><span>إجمالي المبيعات</span><b>${money(sales.t)}</b><small>${sales.n} طلب (بدون الملغي)</small></div>
+  <div class="stat"><span>تم توصيله فعلاً</span><b>${money(delivered.t)}</b><small>مبالغ مستلمة</small></div>
+</div>
+<div class="grid2">
+  <section class="card">
+    <h2>المبيعات آخر 14 يوم</h2>
+    <div class="bars" role="img" aria-label="مخطط المبيعات اليومية">
+      ${series.map(x => `<div class="bar" title="${x.d}: ${money(x.t)} (${x.n} طلب)"><i style="height:${Math.round(x.t / max * 100)}%"></i><span>${x.d.slice(8)}</span></div>`).join('')}
+    </div>
+  </section>
+  <section class="card">
+    <h2>الأكثر طلباً</h2>
+    ${top.length ? `<table class="tbl"><tbody>${top.map(t => `<tr><td>${h(t.name)}</td><td>${t.q} قطعة</td><td>${money(t.t)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا توجد طلبات بعد.</p>'}
+    ${low.length ? `<h3 class="warn">⚠️ كمية قليلة</h3><ul class="low">${low.map(p => `<li><a href="/admin/products/${p.id}">${h(p.name)}</a> <b>${p.stock}</b></li>`).join('')}</ul>` : ''}
+  </section>
+</div>
+<section class="card">
+  <div class="row-between"><h2>آخر الطلبات</h2><a href="/admin/orders">كل الطلبات ←</a></div>
+  ${ordersTable(recent)}
+</section>`;
+}
+
+const ordersTable = (orders) => orders.length ? `<div class="tbl-wrap"><table class="tbl">
+<thead><tr><th>رقم الطلب</th><th>الزبونة</th><th>المدينة</th><th>الإجمالي</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+<tbody>${orders.map(o => `<tr class="click" data-href="/admin/orders/${o.id}"><td><a href="/admin/orders/${o.id}" dir="ltr">${h(o.code)}</a></td><td>${h(o.name)}<br><small dir="ltr">${h(o.phone)}</small></td><td>${h(o.city)}</td><td><b>${money(o.total)}</b></td><td>${statusBadge(o.status)}</td><td><small>${fmtDate(o.created_at)}</small></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">لا توجد طلبات.</p>';
+
+// ---------- الطلبات ----------
+function orders({ orders, st, q, counts }) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  return `
+<div class="tabs">
+  <a href="/admin/orders" class="${!st ? 'on' : ''}">الكل <b>${total}</b></a>
+  ${Object.entries(STATUSES).map(([k, v]) => `<a href="/admin/orders?status=${k}" class="${st === k ? 'on' : ''}">${v.label} <b>${counts[k] || 0}</b></a>`).join('')}
+</div>
+<form class="search" method="get">${st ? `<input type="hidden" name="status" value="${h(st)}">` : ''}<input name="q" value="${h(q)}" placeholder="ابحثي برقم الطلب أو الاسم أو الهاتف"><button class="btn sm">بحث</button></form>
+<section class="card">${ordersTable(orders)}</section>`;
+}
+
+function order({ order: o, items }) {
+  const wa = waLink(o.phone, `مرحبا ${o.name} 💕 معك متجر JAIN بخصوص طلبك ${o.code}`);
+  return `
+<div class="row-between wrap">
+  <div>${statusBadge(o.status)} <small class="muted">${fmtDate(o.created_at)}</small></div>
+  <div class="actions">
+    <a class="btn wa" href="${h(wa)}" target="_blank" rel="noopener">واتساب الزبونة</a>
+    <a class="btn ghost" href="/admin/orders/${o.id}/invoice" target="_blank">🖨️ طباعة فاتورة</a>
+  </div>
+</div>
+<div class="grid2">
+  <section class="card">
+    <h2>الزبونة</h2>
+    <dl class="dl"><dt>الاسم</dt><dd>${h(o.name)}</dd><dt>الهاتف</dt><dd><a href="tel:${h(o.phone)}" dir="ltr">${h(o.phone)}</a></dd>
+    <dt>المدينة</dt><dd>${h(o.city)}</dd><dt>العنوان</dt><dd>${h(o.address)}</dd>${o.notes ? `<dt>ملاحظات</dt><dd>${h(o.notes)}</dd>` : ''}</dl>
+  </section>
+  <section class="card">
+    <h2>تغيير الحالة</h2>
+    <form method="post" action="/admin/orders/${o.id}/status" class="status-form">
+      ${Object.entries(STATUSES).map(([k, v]) => `<label class="st-opt" style="--c:${v.color}"><input type="radio" name="status" value="${k}" ${o.status === k ? 'checked' : ''}><span>${v.label}</span></label>`).join('')}
+      <button class="btn">حفظ الحالة</button>
+    </form>
+    <p class="muted small">عند الإلغاء ترجع الكميات للمخزون تلقائياً.</p>
+  </section>
+</div>
+<section class="card">
+  <h2>القطع</h2>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>القطعة</th><th>التفاصيل</th><th>السعر</th><th>الكمية</th><th>المجموع</th></tr></thead><tbody>
+  ${items.map(i => `<tr><td><img class="thumb" src="${h(i.image || '/images/hero-box.jpg')}" alt=""></td><td>${h(i.name)}</td>
+    <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.gift ? '<br>🎁 تغليف هدية' : ''}${i.gift_msg ? `<br><i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
+    <td>${money(i.price)}</td><td>${i.qty}</td><td><b>${money(i.price * i.qty)}</b></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="totals"><div><span>المجموع</span><b>${money(o.subtotal)}</b></div><div><span>التوصيل</span><b>${money(o.delivery)}</b></div>
+  ${o.discount ? `<div><span>الخصم ${o.coupon ? `(${h(o.coupon)})` : ''}</span><b>-${money(o.discount)}</b></div>` : ''}<div class="grand"><span>الإجمالي</span><b>${money(o.total)}</b></div></div>
+</section>
+<form method="post" action="/admin/orders/${o.id}/delete" data-confirm="حذف الطلب نهائياً؟"><button class="btn danger ghost">حذف الطلب</button></form>`;
+}
+
+function invoice({ order: o, items, s }) {
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>فاتورة ${h(o.code)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700&display=swap" rel="stylesheet">
+<style>body{font-family:Alexandria,sans-serif;color:#2B1B24;max-width:720px;margin:24px auto;padding:0 16px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #D14D9B;padding-bottom:12px}
+h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{padding:8px;border-bottom:1px solid #f1d5e2;text-align:right;font-size:14px}th{background:#FEE2EE}
+.tot{margin-inline-start:auto;width:260px}.tot div{display:flex;justify-content:space-between;padding:4px 0}.g{font-weight:700;font-size:18px;border-top:2px solid #D14D9B;margin-top:6px;padding-top:8px}
+.box{background:#FFF6F9;border:1px solid #f1d5e2;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:14px;line-height:1.9}footer{text-align:center;margin-top:28px;color:#8a6b7c;font-size:13px}@media print{button{display:none}}</style></head>
+<body><header><img src="/images/logo.png" height="56" alt="JAIN"><div><h1>فاتورة <span dir="ltr">${h(o.code)}</span></h1><small>${fmtDate(o.created_at)}</small></div></header>
+<div class="box"><b>${h(o.name)}</b> — <span dir="ltr">${h(o.phone)}</span><br>${h(o.city)} — ${h(o.address)}${o.notes ? `<br>ملاحظات: ${h(o.notes)}` : ''}</div>
+<table><thead><tr><th>القطعة</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>
+${items.map(i => `<tr><td>${h(i.name)}${i.color ? ' — ' + h(i.color) : ''}${i.size ? ' — مقاس ' + h(i.size) : ''}${i.gift ? ' 🎁' : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
+</tbody></table>
+<div class="tot"><div><span>المجموع</span><span>${money(o.subtotal)}</span></div><div><span>التوصيل</span><span>${money(o.delivery)}</span></div>${o.discount ? `<div><span>الخصم</span><span>-${money(o.discount)}</span></div>` : ''}<div class="g"><span>المطلوب عند الاستلام</span><span>${money(o.total)}</span></div></div>
+<footer>شكراً لثقتك بـ ${h(s.store_name)} 💕 — لأنكِ تستحقين كل ما هو جميل</footer>
+<p style="text-align:center"><button onclick="print()" style="font:inherit;padding:10px 24px;border:0;border-radius:99px;background:#D14D9B;color:#fff;cursor:pointer">طباعة</button></p>
+</body></html>`;
+}
+
+// ---------- المنتجات ----------
+function products({ products, q }) {
+  return `
+<div class="row-between wrap">
+  <form class="search" method="get"><input name="q" value="${h(q)}" placeholder="ابحثي عن منتج"><button class="btn sm">بحث</button></form>
+  <a class="btn" href="/admin/products/new">+ منتج جديد</a>
+</div>
+<section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>المنتج</th><th>التصنيف</th><th>السعر</th><th>الكمية</th><th>مبيع</th><th>الحالة</th><th></th></tr></thead><tbody>
+${products.map(p => `<tr>
+  <td><img class="thumb" src="${h(parseImages(p)[0] || '/images/hero-box.jpg')}" alt=""></td>
+  <td><a href="/admin/products/${p.id}"><b>${h(p.name)}</b></a>${p.pinned ? ' 📌' : ''}${p.badge ? `<br><small class="tag">${h(p.badge)}</small>` : ''}</td>
+  <td>${h(p.cat || '—')}</td><td>${money(p.price)}${p.old_price ? `<br><s class="muted">${money(p.old_price)}</s>` : ''}</td>
+  <td class="${p.stock <= 0 ? 'neg' : p.stock <= 3 ? 'warn' : ''}">${p.stock}</td><td>${p.sold}</td>
+  <td><form method="post" action="/admin/products/${p.id}/toggle"><button class="switch ${p.visible ? 'on' : ''}" title="إظهار/إخفاء">${p.visible ? 'ظاهر' : 'مخفي'}</button></form></td>
+  <td class="nowrap"><a class="btn sm ghost" href="/admin/products/${p.id}">تعديل</a> <a class="btn sm ghost" href="/p/${encodeURIComponent(p.slug)}" target="_blank">عرض</a></td>
+</tr>`).join('')}
+</tbody></table></div>${products.length ? '' : '<p class="muted">لا توجد منتجات.</p>'}</section>`;
+}
+
+function productForm({ p, cats }) {
+  const imgs = parseImages(p);
+  const action = p.id ? `/admin/products/${p.id}` : '/admin/products/new';
+  return `
+<form class="card form" method="post" action="${action}" enctype="multipart/form-data">
+  <div class="grid2">
+    <div>
+      <label>اسم المنتج *<input name="name" required value="${h(p.name)}"></label>
+      <label>الوصف<textarea name="description" rows="5">${h(p.description)}</textarea></label>
+      <div class="grid2 tight">
+        <label>السعر (د.ل) *<input type="number" step="0.5" min="0" name="price" required value="${h(p.price ?? '')}"></label>
+        <label>السعر قبل الخصم<input type="number" step="0.5" min="0" name="old_price" value="${h(p.old_price ?? '')}" placeholder="اختياري"></label>
+        <label>الكمية المتوفرة<input type="number" min="0" name="stock" value="${h(p.stock ?? 0)}"></label>
+        <label>التصنيف<select name="category_id"><option value="">بدون</option>${cats.map(c => `<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>${h(c.name)}</option>`).join('')}</select></label>
+      </div>
+      <label>الألوان <small>(افصلي بفاصلة: فضي, ذهبي, روز جولد)</small><input name="colors" value="${h(p.colors)}"></label>
+      <label>المقاسات <small>(للخواتم: 6, 7, 8 — اتركيها فارغة إذا لا يوجد)</small><input name="sizes" value="${h(p.sizes)}"></label>
+      <label>شارة <small>(جديد، عرض، الأكثر طلباً، الكمية محدودة...)</small><input name="badge" value="${h(p.badge)}" list="badges"></label>
+      <datalist id="badges"><option value="جديد"><option value="عرض"><option value="الأكثر طلباً"><option value="الكمية محدودة"><option value="هدية"></datalist>
+      <label>رابط المنتج <small>(يتولد تلقائياً من الاسم)</small><input name="slug" value="${h(p.slug)}" dir="ltr"></label>
+      <div class="checks">
+        <label class="check"><input type="checkbox" name="visible" value="1" ${p.visible ? 'checked' : ''}> ظاهر في المتجر</label>
+        <label class="check"><input type="checkbox" name="pinned" value="1" ${p.pinned ? 'checked' : ''}> 📌 مثبّت في "عروض لا تفوتك"</label>
+      </div>
+    </div>
+    <div>
+      <h3>الصور <small class="muted">— الأولى هي الرئيسية، استعملي الأسهم للترتيب</small></h3>
+      <div class="img-list" data-img-list>
+        ${imgs.map(src => `<div class="img-item"><img src="${h(src)}" alt=""><input type="hidden" name="keep_images" value="${h(src)}">
+          <div class="img-tools"><button type="button" data-move="-1" title="قبل">→</button><button type="button" data-move="1" title="بعد">←</button><button type="button" data-remove title="حذف">✕</button></div></div>`).join('')}
+      </div>
+      <label class="drop">📷 أضيفي صور (يمكن اختيار أكثر من صورة)<input type="file" name="images" accept="image/*" multiple data-preview></label>
+      <div class="img-list preview" data-preview-list></div>
+      <h3>فيديو قصير <small class="muted">(اختياري)</small></h3>
+      ${p.video ? `<video src="${h(p.video)}" controls class="vid"></video><input type="hidden" name="keep_video" value="${h(p.video)}"><label class="check"><input type="checkbox" name="remove_video" value="1"> حذف الفيديو</label>` : ''}
+      <label class="drop">🎬 رفع فيديو (mp4)<input type="file" name="video" accept="video/mp4,video/webm,video/quicktime"></label>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn">${p.id ? 'حفظ التعديلات' : 'إضافة المنتج'}</button>
+    <a class="btn ghost" href="/admin/products">رجوع</a>
+  </div>
+</form>
+${p.id ? `<form method="post" action="/admin/products/${p.id}/delete" data-confirm="حذف المنتج نهائياً؟"><button class="btn danger ghost">حذف المنتج</button></form>` : ''}`;
+}
+
+// ---------- التصنيفات ----------
+function categories({ cats }) {
+  return `
+<section class="card">
+  <h2>إضافة تصنيف</h2>
+  <form class="inline-form" method="post" action="/admin/categories" enctype="multipart/form-data">
+    <input name="name" placeholder="اسم التصنيف" required><input name="sort" type="number" placeholder="الترتيب" style="width:90px">
+    <label class="file-btn">صورة الدائرة<input type="file" name="image" accept="image/*"></label><button class="btn">إضافة</button>
+  </form>
+</section>
+<section class="card"><div class="cat-list">
+${cats.map(c => `<form class="cat-item" method="post" action="/admin/categories/${c.id}" enctype="multipart/form-data">
+  <img src="${h(c.image || '/images/hero-box.jpg')}" alt="">
+  <input name="name" value="${h(c.name)}"><input name="sort" type="number" value="${c.sort}" title="الترتيب" style="width:70px">
+  <small class="muted">${c.n} منتج · /shop?cat=${h(c.slug)}</small>
+  <label class="file-btn sm">تغيير الصورة<input type="file" name="image" accept="image/*"></label>
+  <button class="btn sm">حفظ</button>
+  <button class="btn sm danger ghost" formaction="/admin/categories/${c.id}/delete" data-confirm="حذف التصنيف؟ (المنتجات لن تُحذف)">حذف</button>
+</form>`).join('')}
+</div></section>`;
+}
+
+// ---------- المدن ----------
+function cities({ cities }) {
+  return `
+<section class="card">
+  <h2>إضافة مدينة</h2>
+  <form class="inline-form" method="post" action="/admin/cities"><input name="name" placeholder="اسم المدينة" required><input name="fee" type="number" step="0.5" min="0" placeholder="سعر التوصيل"><button class="btn">إضافة</button></form>
+</section>
+<form class="card" method="post" action="/admin/cities/save">
+  <div class="row-between"><h2>أسعار التوصيل</h2><button class="btn">حفظ الكل</button></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>المدينة</th><th>سعر التوصيل (د.ل)</th><th>مفعّلة</th><th></th></tr></thead><tbody>
+  ${cities.map(c => `<tr><td><input type="hidden" name="id" value="${c.id}">${h(c.name)}</td>
+    <td><input type="number" name="fee" step="0.5" min="0" value="${c.fee}" style="width:110px"></td>
+    <td><input type="checkbox" name="active" value="${c.id}" ${c.active ? 'checked' : ''}></td>
+    <td><button class="btn sm danger ghost" formaction="/admin/cities/${c.id}/delete" data-confirm="حذف ${h(c.name)}؟">حذف</button></td></tr>`).join('')}
+  </tbody></table></div>
+</form>`;
+}
+
+// ---------- المحتوى ----------
+function content({ s, products, cloud }) {
+  const f = (k, label, rows) => rows
+    ? `<label>${label}<textarea name="${k}" rows="${rows}">${h(s[k])}</textarea></label>`
+    : `<label>${label}<input name="${k}" value="${h(s[k])}"></label>`;
+  return `
+${cloud ? '' : '<div class="flash warn">ℹ️ الصور تُحفظ حالياً على السيرفر نفسه. على Render المجاني ستُمسح عند إعادة التشغيل — أضيفي مفاتيح Cloudinary (الشرح في README).</div>'}
+<form class="form" method="post" action="/admin/content" enctype="multipart/form-data">
+  <section class="card"><h2>معلومات التواصل</h2><div class="grid2 tight">
+    ${f('store_name', 'اسم المتجر')}${f('whatsapp', 'رقم واتساب (مثال: 0912345678)')}${f('instagram', 'رابط انستغرام')}${f('tiktok', 'رابط تيك توك')}
+  </div>
+  <label>الشعار (PNG بخلفية شفافة)<span class="img-row"><img src="${h(s.logo_image || '/images/logo.png')}" alt="" class="prev-logo"><input type="file" name="logo_image" accept="image/*"></span></label>
+  </section>
+  <section class="card"><h2>الواجهة الرئيسية</h2>
+    ${f('announcement', 'الشريط العلوي المتحرك')}
+    <div class="grid2 tight">${f('hero_kicker', 'النص الصغير فوق العنوان')}${f('hero_sticker', 'ملصق السعر على الصورة')}</div>
+    ${f('hero_title', 'العنوان الكبير')}${f('hero_subtitle', 'الوصف تحت العنوان', 3)}
+    <label>صورة الواجهة<span class="img-row"><img src="${h(s.hero_image)}" alt="" class="prev"><input type="file" name="hero_image" accept="image/*"></span></label>
+  </section>
+  <section class="card"><h2>قطعة الأسبوع (القسم الداكن)</h2>
+    <label>المنتج<select name="spotlight_product_id"><option value="">— إخفاء القسم —</option>${products.map(p => `<option value="${p.id}" ${String(p.id) === String(s.spotlight_product_id) ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select></label>
+    ${f('spotlight_title', 'العنوان الصغير')}${f('spotlight_text', 'النص', 2)}
+  </section>
+  <section class="card"><h2>🎉 الجوائز والمسابقات</h2>
+    <label class="check"><input type="checkbox" name="prize_enabled" value="1" ${s.prize_enabled === '1' ? 'checked' : ''}> إظهار بانر الجوائز</label>
+    ${f('prize_title', 'العنوان')}${f('prize_text', 'التفاصيل', 3)}
+    <label>صورة البانر (اختياري)<span class="img-row">${s.prize_image ? `<img src="${h(s.prize_image)}" alt="" class="prev">` : ''}<input type="file" name="prize_image" accept="image/*"></span></label>
+    ${s.prize_image ? '<label class="check"><input type="checkbox" name="remove_prize_image" value="1"> حذف الصورة</label>' : ''}
+  </section>
+  <section class="card"><h2>الصفحات والنصوص</h2>
+    ${f('gift_wrap_price', 'سعر تغليف الهدية لكل قطعة (0 = مجاني)')}
+    ${f('about_text', 'من نحن', 6)}${f('exchange_policy', 'سياسة الاستبدال', 4)}
+    ${f('faq', 'الأسئلة الشائعة — السطر الأول سؤال والباقي جواب، واتركي سطراً فارغاً بين كل سؤال', 10)}
+    ${f('footer_text', 'نص الفوتر')}
+  </section>
+  <div class="form-actions sticky"><button class="btn">حفظ كل التغييرات</button></div>
+</form>`;
+}
+
+// ---------- تصوير زبائن ----------
+function photos({ photos }) {
+  return `
+<section class="card"><h2>إضافة صور</h2>
+  <form class="inline-form" method="post" action="/admin/photos" enctype="multipart/form-data">
+    <label class="file-btn">اختاري الصور<input type="file" name="photos" accept="image/*" multiple required></label>
+    <input name="caption" placeholder="وصف (اختياري)"><button class="btn">رفع</button>
+  </form></section>
+<section class="card"><div class="gallery">
+${photos.map(p => `<figure><img src="${h(p.image)}" alt=""><form method="post" action="/admin/photos/${p.id}/delete" data-confirm="حذف الصورة؟"><button class="btn sm danger">حذف</button></form></figure>`).join('') || '<p class="muted">لا توجد صور بعد.</p>'}
+</div></section>`;
+}
+
+// ---------- آراء ----------
+function reviews({ reviews }) {
+  return `
+<section class="card"><h2>إضافة رأي</h2>
+  <form class="form" method="post" action="/admin/reviews" enctype="multipart/form-data">
+    <div class="grid2 tight"><label>اسم الزبونة<input name="name"></label><label>المدينة<input name="city"></label></div>
+    <label>الرأي<textarea name="text" rows="2"></textarea></label>
+    <div class="grid2 tight"><label>التقييم<select name="rating">${[5, 4, 3].map(n => `<option>${n}</option>`).join('')}</select></label>
+    <label>لقطة شاشة من المحادثة (اختياري)<input type="file" name="image" accept="image/*"></label></div>
+    <button class="btn">إضافة</button>
+  </form></section>
+<section class="card"><div class="review-list">
+${reviews.map(r => `<div class="review">${r.image ? `<img src="${h(r.image)}" alt="">` : ''}<p>${h(r.text)}</p><small>${'★'.repeat(r.rating)} — ${h(r.name)}${r.city ? ' · ' + h(r.city) : ''}</small>
+  <form method="post" action="/admin/reviews/${r.id}/delete" data-confirm="حذف الرأي؟"><button class="btn sm danger ghost">حذف</button></form></div>`).join('') || '<p class="muted">لا توجد آراء.</p>'}
+</div></section>`;
+}
+
+// ---------- أكواد الخصم ----------
+function coupons({ coupons }) {
+  return `
+<section class="card"><h2>كود جديد</h2>
+  <form class="inline-form" method="post" action="/admin/coupons">
+    <input name="code" placeholder="الكود مثل EID20" required dir="ltr">
+    <select name="type"><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت د.ل</option></select>
+    <input name="value" type="number" step="0.5" min="0" placeholder="القيمة" required style="width:100px">
+    <label class="lbl-inline">ينتهي<input name="expires" type="date"></label>
+    <input name="max_uses" type="number" min="1" placeholder="حد الاستخدام" style="width:130px">
+    <button class="btn">إضافة</button>
+  </form></section>
+<section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>الكود</th><th>الخصم</th><th>ينتهي</th><th>الاستخدام</th><th>الحالة</th><th></th></tr></thead><tbody>
+${coupons.map(c => `<tr><td dir="ltr"><b>${h(c.code)}</b></td><td>${c.type === 'percent' ? c.value + '%' : money(c.value)}</td><td>${h(c.expires || '—')}</td><td>${c.used}${c.max_uses ? ' / ' + c.max_uses : ''}</td>
+<td><form method="post" action="/admin/coupons/${c.id}/toggle"><button class="switch ${c.active ? 'on' : ''}">${c.active ? 'فعّال' : 'موقوف'}</button></form></td>
+<td><form method="post" action="/admin/coupons/${c.id}/delete" data-confirm="حذف الكود؟"><button class="btn sm danger ghost">حذف</button></form></td></tr>`).join('')}
+</tbody></table></div>${coupons.length ? '' : '<p class="muted">لا توجد أكواد.</p>'}</section>`;
+}
+
+module.exports = { layout, login, dashboard, orders, order, invoice, products, productForm, categories, cities, content, photos, reviews, coupons };
