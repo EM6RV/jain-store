@@ -212,4 +212,30 @@ code { background: var(--soft); padding: 1px 6px; border-radius: 6px; font-size:
 .city-filter { margin-bottom: 8px; max-width: 320px; }
 .city-checks .check.inactive { color: #a4939c; }
 .new-cities { margin-top: 4px; }
-.tbl tr.row-off td { background: #faf6f8; color: #9c8a94; }
+
+.city-tools { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.city-tools .city-filter { margin: 0; flex: 1 1 200px; }
+.city-list { display: grid; gap: 6px; }
+.city-row { display: grid; grid-template-columns: 1fr 120px 118px 36px; gap: 10px; align-items: center; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; }
+.city-row.is-on { border-color: #bfe8cd; background: #f6fcf8; }
+.city-name { font-weight: 600; }
+.city-row .fee { display: flex; align-items: center; gap: 6px; margin: 0 !important; }
+.city-row .fee input { padding: 8px 10px; text-align: center; }
+.city-row .fee span { color: var(--ink-2); font-size: 13px; }
+.toggle { display: flex !important; align-items: center; gap: 8px; cursor: pointer; margin: 0 !important; user-select: none; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle-ui { width: 44px; height: 26px; border-radius: 99px; background: #d9ccd3; position: relative; transition: background .2s; flex-shrink: 0; }
+.toggle-ui::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.toggle input:checked + .toggle-ui { background: #2E9D5B; }
+.toggle input:checked + .toggle-ui::after { transform: translateX(-18px); }
+.toggle input:focus-visible + .toggle-ui { outline: 3px solid var(--soft); }
+.toggle-txt { font-size: 13px; color: var(--ink-2); }
+.toggle-txt::before { content: "موقوفة"; }
+.toggle input:checked ~ .toggle-txt::before { content: "مفعّلة"; color: #2E9D5B; font-weight: 600; }
+.city-row .del { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: #c9a3b3; cursor: pointer; font-size: 15px; }
+.city-row .del:hover { background: #FDECEF; color: var(--danger); }
+@media (max-width: 600px) {
+  .city-row { grid-template-columns: 1fr auto; grid-template-areas: "name del" "fee tog"; row-gap: 8px; }
+  .city-name { grid-area: name; } .city-row .del { grid-area: del; } .city-row .fee { grid-area: fee; } .toggle { grid-area: tog; justify-self: end; }
+  .city-row .fee input { width: 90px; }
+}

@@ -13,7 +13,7 @@ const head = (title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta ch
 <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=4"></head>`;
+<link rel="stylesheet" href="/css/admin.css?v=5"></head>`;
 
 const statusBadge = (st) => `<span class="status" style="--c:${(STATUSES[st] || {}).color || '#999'}">${(STATUSES[st] || {}).label || h(st)}</span>`;
 
@@ -33,7 +33,7 @@ function layout({ title, active, body, flash, newOrders }) {
   <div class="content">${body}</div>
 </div>
 <div class="side-overlay" data-toggle-side></div>
-<script src="/js/admin.js?v=4" defer></script>
+<script src="/js/admin.js?v=5" defer></script>
 </body></html>`;
 }
 
@@ -252,21 +252,29 @@ ${cats.map(c => `<form class="cat-item" method="post" action="/admin/categories/
 
 // ---------- المدن ----------
 function cities({ cities }) {
+  const on = cities.filter(c => c.active).length;
   return `
 <section class="card">
   <h2>إضافة مدينة</h2>
   <form class="inline-form" method="post" action="/admin/cities"><input name="name" placeholder="اسم المدينة" required><input name="fee" type="number" step="0.5" min="0" placeholder="سعر التوصيل"><button class="btn">إضافة</button></form>
 </section>
 <form class="card" method="post" action="/admin/cities/save">
-  <div class="row-between wrap"><h2>أسعار التوصيل <small class="muted">(${cities.filter(c => c.active).length} مفعّلة من ${cities.length})</small></h2><button class="btn">حفظ الكل</button></div>
-  <p class="muted small">المدن غير المفعّلة ما تظهر للزبائن. فعّلي اللي توصلون لها وعدّلي السعر، ثم اضغطي "حفظ الكل".</p>
-  <input class="city-filter" type="search" placeholder="🔍 ابحثي عن مدينة..." data-row-filter>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>المدينة</th><th>سعر التوصيل (د.ل)</th><th><label class="check"><input type="checkbox" data-check-all> مفعّلة</label></th><th></th></tr></thead><tbody>
-  ${cities.map(c => `<tr class="${c.active ? '' : 'row-off'}"><td><input type="hidden" name="id" value="${c.id}">${h(c.name)}</td>
-    <td><input type="number" name="fee" step="0.5" min="0" value="${c.fee}" style="width:110px"></td>
-    <td><input type="checkbox" name="active" value="${c.id}" ${c.active ? 'checked' : ''}></td>
-    <td><button class="btn sm danger ghost" formaction="/admin/cities/${c.id}/delete" data-confirm="حذف ${h(c.name)}؟">حذف</button></td></tr>`).join('')}
-  </tbody></table></div>
+  <div class="row-between wrap"><h2>أسعار التوصيل <small class="muted">(${on} مفعّلة من ${cities.length})</small></h2></div>
+  <p class="muted small">✅ المفعّلة تظهر للزبائن في صفحة الطلب. ⏸️ الموقوفة ما تظهر. غيّري السعر أو اضغطي الزر جنب المدينة لتفعيلها، ثم اضغطي <b>حفظ الكل</b> تحت.</p>
+  <div class="city-tools">
+    <input class="city-filter" type="search" placeholder="🔍 ابحثي عن مدينة..." data-row-filter>
+    <label class="check"><input type="checkbox" data-check-all> تفعيل كل الظاهرة</label>
+  </div>
+  <div class="city-list">
+  ${cities.map(c => `<div class="city-row ${c.active ? 'is-on' : ''}" data-city-row>
+    <input type="hidden" name="id" value="${c.id}">
+    <span class="city-name">${h(c.name)}</span>
+    <label class="fee"><input type="number" name="fee" step="0.5" min="0" value="${c.fee}" inputmode="decimal" aria-label="سعر التوصيل إلى ${h(c.name)}"><span>د.ل</span></label>
+    <label class="toggle" title="تفعيل/إيقاف"><input type="checkbox" name="active" value="${c.id}" ${c.active ? 'checked' : ''}><span class="toggle-ui"></span><span class="toggle-txt"></span></label>
+    <button class="del" formaction="/admin/cities/${c.id}/delete" data-confirm="حذف ${h(c.name)}؟" aria-label="حذف ${h(c.name)}">✕</button>
+  </div>`).join('')}
+  </div>
+  <div class="form-actions sticky"><button class="btn">💾 حفظ الكل</button></div>
 </form>`;
 }
 

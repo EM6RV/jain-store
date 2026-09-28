@@ -109,12 +109,17 @@
   }));
   $$('[data-row-filter]').forEach(inp => inp.addEventListener('input', () => {
     const q = inp.value.trim();
-    $$('tbody tr', inp.closest('form')).forEach(tr => { tr.hidden = q && !tr.cells[0].textContent.includes(q); });
+    $$('[data-city-row]', inp.closest('form')).forEach(r => { r.hidden = q && !r.querySelector('.city-name').textContent.includes(q); });
   }));
   // تحديد/إلغاء كل المدن الظاهرة
   $$('[data-check-all]').forEach(all => all.addEventListener('change', () => {
-    $$('tbody tr:not([hidden]) input[name=active]', all.closest('form')).forEach(c => { c.checked = all.checked; });
+    $$('[data-city-row]:not([hidden]) input[name=active]', all.closest('form')).forEach(c => { c.checked = all.checked; c.dispatchEvent(new Event('change', { bubbles: true })); });
   }));
+
+  // لون المدينة يتغير مباشرة عند التفعيل
+  document.addEventListener('change', (e) => {
+    const t = e.target.closest('.city-row input[name=active]'); if (t) t.closest('.city-row').classList.toggle('is-on', t.checked);
+  });
 
   // منع الإرسال المزدوج
   document.addEventListener('submit', (e) => {
