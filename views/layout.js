@@ -40,7 +40,7 @@ function layout({ s, cats = [], title, desc, body, path = '/', og = {}, base = '
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&family=Dancing+Script:wght@600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=4">
+<link rel="stylesheet" href="/css/style.css?v=5">
 </head>
 <body>
 <div class="announce" role="note"><div class="announce-track"><span>${h(s.announcement)}</span><span aria-hidden="true">${h(s.announcement)}</span><span aria-hidden="true">${h(s.announcement)}</span></div></div>
@@ -107,8 +107,8 @@ ${body}
 
 ${s.whatsapp ? `<a class="wa-float" href="${h(waLink(s.whatsapp, 'مرحبا JAIN 💕'))}" target="_blank" rel="noopener" aria-label="تواصلي معنا على واتساب">${icon.wa}</a>` : ''}
 <div class="toast" role="status" aria-live="polite" hidden></div>
-<script>window.JAIN = { wa: ${JSON.stringify(s.whatsapp || '')} };</script>
-<script src="/js/main.js?v=4" defer></script>
+<script>window.JAIN = { wa: ${JSON.stringify(s.whatsapp || '')} }; window.GIFT_PRICE = ${Number(s.gift_wrap_price) || 0}; window.CARD_PRICE = ${Number(s.card_price) || 0};</script>
+<script src="/js/main.js?v=5" defer></script>
 </body>
 </html>`;
 }

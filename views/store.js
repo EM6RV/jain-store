@@ -226,10 +226,13 @@ function product({ p, cat, related, s, url }) {
           <div class="gift-box">
             ${hasNopack(p) ? `<fieldset class="pack-choice"><legend>الباكج</legend>
               <label class="pack-opt"><input type="radio" name="gift" value="1" checked data-price="${p.price}"><span><b>📦 مع الباكج الكامل</b><small>${h(s.pack_text)}</small></span><em>${money(p.price)}</em></label>
-              <label class="pack-opt"><input type="radio" name="gift" value="" data-price="${p.price_nopack}"><span><b>القطعة فقط</b><small>بدون باكج — توفّري ${money(p.price - p.price_nopack)}</small></span><em>${money(p.price_nopack)}</em></label>
+              <label class="pack-opt"><input type="radio" name="gift" value="" data-price="${p.price_nopack}"><span><b>القطعة فقط</b><small>بدون باكج</small></span><em>${money(p.price_nopack)}</em></label>
             </fieldset>`
             : `<label class="check"><input type="checkbox" name="gift" value="1" checked> 🎁 تغليف هدية ${Number(s.gift_wrap_price) > 0 ? `(+${money(s.gift_wrap_price)})` : '(مجاناً)'}</label>`}
-            <textarea name="gift_msg" rows="2" maxlength="200" placeholder="رسالة على الكرت (اختياري) — مثلاً: كل عام وأنتِ بخير يا أحلى أخت 💕"></textarea>
+          </div>
+          <div class="card-box">
+            <label class="check"><input type="checkbox" name="card" value="1"> 💌 أضيفي كرت برسالة ${Number(s.card_price) > 0 ? `<b>(+${money(s.card_price)})</b>` : '(مجاناً)'}</label>
+            <textarea name="gift_msg" rows="2" maxlength="200" placeholder="اكتبي رسالتك — مثلاً: كل عام وأنتِ بخير يا أحلى أخت 💕" hidden></textarea>
           </div>
           <div class="buy-actions">
             <button type="submit" class="btn btn-primary btn-lg btn-block" ${out ? 'disabled' : ''}>${out ? 'نفدت الكمية' : 'أضيفي للسلة 🛍️'}</button>
@@ -286,7 +289,7 @@ function cart({ cities, s }) {
     </form>
   </div>
 </section>
-<script>window.GIFT_PRICE = ${Number(s.gift_wrap_price) || 0};</script>`;
+`;
 }
 
 function thanks({ order, items, s, wa }) {

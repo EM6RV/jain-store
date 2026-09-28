@@ -390,7 +390,7 @@ body.locked { overflow: hidden; }
 .qty input { width: 48px; text-align: center; border: 0; background: none; font-weight: 600; -moz-appearance: textfield; }
 .qty input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .gift-box { background: var(--soft-2); border: 1.5px dashed var(--blush); border-radius: var(--radius-sm); padding: 14px 16px; display: grid; gap: 10px; }
-.gift-box textarea, .checkout-form input, .checkout-form select, .checkout-form textarea, .track-form input {
+.checkout-form input, .checkout-form select, .checkout-form textarea, .track-form input {
   width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; outline: none; resize: vertical; transition: border-color .2s;
 }
 .gift-box textarea:focus, .checkout-form :is(input, select, textarea):focus, .track-form input:focus { border-color: var(--primary); }
@@ -526,3 +526,8 @@ body.has-sticky .wa-float { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .pack-opt.on { border-color: var(--primary); background: var(--soft-2); }
 .nopack-note { font-size: 14px; color: var(--ink-2); margin: -2px 0 6px; }
 .nopack-line { display: block; width: 100%; font-size: 12px; color: var(--ink-2); margin-top: -4px; }
+
+.card-box { background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; display: grid; gap: 10px; }
+.card-box b { color: var(--primary); }
+.card-box textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--cream); outline: none; resize: vertical; }
+.card-box textarea:focus { border-color: var(--primary); }

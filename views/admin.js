@@ -132,8 +132,8 @@ ${shipCard({ o, offices, suggested, links, ownerSet })}
   <h2>القطع</h2>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>القطعة</th><th>التفاصيل</th><th>السعر</th><th>الكمية</th><th>المجموع</th></tr></thead><tbody>
   ${items.map(i => `<tr><td><img class="thumb" src="${h(i.image || '/images/hero-box.jpg')}" alt=""></td><td>${h(i.name)}</td>
-    <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.pack === 'without' ? '<br>بدون باكج' : i.pack === 'with' ? '<br>📦 مع الباكج' : i.gift ? '<br>🎁 تغليف هدية' : ''}${i.gift_msg ? `<br><i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
-    <td>${money(i.price)}</td><td>${i.qty}</td><td><b>${money(i.price * i.qty)}</b></td></tr>`).join('')}
+    <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.pack === 'without' ? '<br>بدون باكج' : i.pack === 'with' ? '<br>📦 مع الباكج' : i.gift ? '<br>🎁 تغليف هدية' : ''}${i.gift_msg ? `<br>💌 كرت${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: <i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
+    <td>${money(i.price)}</td><td>${i.qty}</td><td><b>${money(i.price * i.qty + (i.card_fee || 0))}</b></td></tr>`).join('')}
   </tbody></table></div>
   <div class="totals"><div><span>المجموع</span><b>${money(o.subtotal)}</b></div><div><span>التوصيل</span><b>${money(o.delivery)}</b></div>
   ${o.discount ? `<div><span>الخصم ${o.coupon ? `(${h(o.coupon)})` : ''}</span><b>-${money(o.discount)}</b></div>` : ''}<div class="grand"><span>الإجمالي</span><b>${money(o.total)}</b></div></div>
@@ -151,7 +151,7 @@ h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:18px
 <body><header><img src="/images/logo.png" height="56" alt="JAIN"><div><h1>فاتورة <span dir="ltr">${h(o.code)}</span></h1><small>${fmtDate(o.created_at)}</small></div></header>
 <div class="box"><b>${h(o.name)}</b> — <span dir="ltr">${h(o.phone)}</span><br>${h(o.city)} — ${h(o.address)}${o.notes ? `<br>ملاحظات: ${h(o.notes)}` : ''}</div>
 <table><thead><tr><th>القطعة</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>
-${items.map(i => `<tr><td>${h(i.name)}${i.color ? ' — ' + h(i.color) : ''}${i.size ? ' — مقاس ' + h(i.size) : ''}${i.pack === 'without' ? ' — بدون باكج' : i.pack === 'with' ? ' — مع الباكج' : i.gift ? ' 🎁' : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
+${items.map(i => `<tr><td>${h(i.name)}${i.color ? ' — ' + h(i.color) : ''}${i.size ? ' — مقاس ' + h(i.size) : ''}${i.pack === 'without' ? ' — بدون باكج' : i.pack === 'with' ? ' — مع الباكج' : i.gift ? ' 🎁' : ''}${i.card_fee ? ` + كرت 💌 (${money(i.card_fee)})` : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty + (i.card_fee || 0))}</td></tr>`).join('')}
 </tbody></table>
 <div class="tot"><div><span>المجموع</span><span>${money(o.subtotal)}</span></div><div><span>التوصيل</span><span>${money(o.delivery)}</span></div>${o.discount ? `<div><span>الخصم</span><span>-${money(o.discount)}</span></div>` : ''}<div class="g"><span>المطلوب عند الاستلام</span><span>${money(o.total)}</span></div></div>
 <footer>شكراً لثقتك بـ ${h(s.store_name)} 💕 — لأنكِ تستحقين كل ما هو جميل</footer>
@@ -300,6 +300,7 @@ function content({ s, products }) {
   </section>
   <section class="card"><h2>الصفحات والنصوص</h2>
     ${f('pack_text', 'وصف الباكج (يظهر للزبونة عند اختيار مع/بدون باكج)')}
+    ${f('card_price', 'سعر كرت الرسالة (د.ل) — 0 = مجاني')}
     ${f('gift_wrap_price', 'سعر تغليف الهدية للمنتجات اللي ما لها سعر بدون باكج (0 = مجاني)')}
     ${f('about_text', 'من نحن', 6)}${f('exchange_policy', 'سياسة الاستبدال', 4)}
     ${f('faq', 'الأسئلة الشائعة — السطر الأول سؤال والباقي جواب، واتركي سطراً فارغاً بين كل سؤال', 10)}

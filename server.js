@@ -84,7 +84,7 @@ router.get('/cart', async (req, res) => {
 });
 
 function orderWhatsApp(order, items, s, base) {
-  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.pack === 'without' ? ' (بدون باكج)' : i.pack === 'with' ? ' (مع الباكج)' : i.gift ? ' 🎁' : ''}${i.gift_msg ? `\n   رسالة الكرت: ${i.gift_msg}` : ''}`);
+  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.pack === 'without' ? ' (بدون باكج)' : i.pack === 'with' ? ' (مع الباكج)' : i.gift ? ' 🎁' : ''}${i.gift_msg ? `\n   💌 كرت (+${money(i.card_fee)}): ${i.gift_msg}` : ''}`);
   const text = `طلب جديد من موقع JAIN 💕\nرقم الطلب: ${order.code}\nالاسم: ${order.name}\nالهاتف: ${order.phone}\nالمدينة: ${order.city}\nالعنوان: ${order.address}\n\n${lines.join('\n')}\n\nالتوصيل: ${money(order.delivery)}${order.discount ? `\nالخصم: -${money(order.discount)}` : ''}\nالإجمالي: ${money(order.total)}${order.notes ? `\nملاحظات: ${order.notes}` : ''}\n\nتتبع الطلب: ${base}/track?code=${order.code}`;
   return s.whatsapp ? waLink(s.whatsapp, text) : '';
 }
@@ -167,6 +167,7 @@ router.post('/api/orders', async (req, res) => {
   const prods = ids.length ? await db.all(`SELECT * FROM products WHERE visible = 1 AND id IN (${ids.map(() => '?').join(',')})`, ids) : [];
   const byId = Object.fromEntries(prods.map(p => [p.id, p]));
   const giftPrice = Number(s.gift_wrap_price) || 0;
+  const cardPrice = Number(s.card_price) || 0;
   const items = []; const need = {};
   for (const i of raw) {
     const p = byId[Number(i.id)];
@@ -177,19 +178,23 @@ router.post('/api/orders', async (req, res) => {
     // المنتج له سعر بدون باكج؟ السعر الأساسي = مع الباكج، و"gift" = الزبونة اختارت الباكج
     const hasNopack = p.price_nopack > 0 && p.price_nopack < p.price;
     const withPack = !!i.gift;
+    // كرت الرسالة: مدفوع، ولازم تكون فيه رسالة
+    const msg = String(i.gift_msg || '').trim().slice(0, 200);
+    const card = !!i.card && msg.length > 0;
+    if (i.card && !msg) return res.json({ ok: false, error: 'اكتبي رسالة الكرت أو ألغي الكرت' }, 400);
     items.push({
       product_id: p.id, name: p.name, price: hasNopack && !withPack ? p.price_nopack : p.price, qty,
       pack: hasNopack ? (withPack ? 'with' : 'without') : null, extra: !hasNopack && withPack ? giftPrice : 0,
       color: colors.includes(i.color) ? i.color : (colors[0] || ''),
       size: sizes.includes(String(i.size)) ? String(i.size) : (sizes[0] || ''),
-      gift: i.gift ? 1 : 0, gift_msg: i.gift ? String(i.gift_msg || '').slice(0, 200) : '',
+      gift: i.gift ? 1 : 0, gift_msg: card ? msg : '', card_fee: card ? cardPrice : 0,
       image: parseImages(p)[0] || '', cost: Number(p.cost) || 0
     });
   }
   for (const [id, q] of Object.entries(need)) {
     if (byId[id].stock < q) return res.json({ ok: false, error: `الكمية المتوفرة من "${byId[id].name}" هي ${byId[id].stock} فقط` }, 400);
   }
-  const subtotal = items.reduce((a, i) => a + i.price * i.qty + i.extra, 0);
+  const subtotal = items.reduce((a, i) => a + i.price * i.qty + i.extra + i.card_fee, 0);
   const cp = await findCoupon(b.coupon, subtotal);
   const discount = cp.error ? 0 : cp.discount;
   const delivery = Number(city.fee) || 0;
@@ -202,8 +207,8 @@ router.post('/api/orders', async (req, res) => {
   }];
   for (const i of items) {
     stmts.push({
-      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image, cost, pack) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?,?,?)',
-      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image, i.cost, i.pack]
+      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image, cost, pack, card_fee) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image, i.cost, i.pack, i.card_fee]
     });
   }
   for (const [id, q] of Object.entries(need)) stmts.push({ sql: 'UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ? WHERE id = ?', args: [q, q, Number(id)] });

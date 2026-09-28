@@ -12,7 +12,8 @@
   // السعر الأساسي = مع الباكج. إذا المنتج له سعر بدون باكج والزبونة ألغت الباكج، ننزل للسعر الأقل
   const unit = (i) => (i.p.price_nopack && !i.gift ? i.p.price_nopack : i.p.price);
   const extra = (i) => (!i.p.price_nopack && i.gift ? GIFT() : 0);
-  const lineTotal = (i) => unit(i) * i.qty + extra(i);
+  const CARD = () => Number(window.CARD_PRICE || 0);
+  const lineTotal = (i) => unit(i) * i.qty + extra(i) + (i.card ? CARD() : 0);
 
   // ---------- تخزين السلة ----------
   const KEY = 'jain_cart';
@@ -21,9 +22,9 @@
     set(items) { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { } updateBadge(); },
     add(item) {
       const items = Cart.get();
-      const key = (i) => [i.id, i.color || '', i.size || '', i.np ? (i.gift ? 'pack' : 'nopack') : ''].join('|');
+      const key = (i) => [i.id, i.color || '', i.size || '', i.np ? (i.gift ? 'pack' : 'nopack') : '', i.card ? 'card:' + (i.gift_msg || '') : ''].join('|');
       const found = items.find(i => key(i) === key(item));
-      if (found) { found.qty = Math.min(20, found.qty + item.qty); found.gift = item.gift; if (item.gift_msg) found.gift_msg = item.gift_msg; }
+      if (found) { found.qty = Math.min(20, found.qty + item.qty); found.gift = item.gift; }
       else items.push(item);
       Cart.set(items);
     },
@@ -82,7 +83,7 @@
     }
     box.innerHTML = items.map((i, idx) => `<div class="mini-item">
       <img src="${esc(i.p.image)}" alt="">
-      <div><b>${esc(i.p.name)}</b><small>${details(i)}${!i.p.price_nopack && i.gift ? ' 🎁' : ''}</small><div class="price">${i.qty} × ${money(unit(i))}</div></div>
+      <div><b>${esc(i.p.name)}</b><small>${details(i)}${!i.p.price_nopack && i.gift ? ' 🎁' : ''}${i.card ? ' · 💌 كرت' : ''}</small><div class="price">${i.qty} × ${money(unit(i))}</div></div>
       <button class="remove-btn" data-remove-idx="${idx}" aria-label="حذف">✕</button></div>`).join('');
     const total = items.reduce((a, i) => a + lineTotal(i), 0);
     $('[data-mini-total]').textContent = money(total);
@@ -124,7 +125,6 @@
     const live0 = $('[data-live-price]'); const packHtml = live0 ? live0.innerHTML : '';
     const syncGift = () => {
       const on = !!new FormData(buy).get('gift');
-      if (giftMsg) giftMsg.hidden = !on;
       // تحديث السعر المعروض حسب اختيار الباكج
       if (p.price_nopack) {
         const v = on ? p.price : p.price_nopack;
@@ -134,12 +134,16 @@
       }
     };
     $$('input[name=gift]', buy).forEach(x => x.addEventListener('change', syncGift)); syncGift();
+    const cardCb = $('input[name=card]', buy);
+    if (cardCb && giftMsg) cardCb.addEventListener('change', () => { giftMsg.hidden = !cardCb.checked; if (cardCb.checked) giftMsg.focus(); });
     buy.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(buy);
+      if (fd.get('card') && !(fd.get('gift_msg') || '').trim()) { giftMsg.hidden = false; giftMsg.focus(); giftMsg.classList.add('field-err'); toast('اكتبي رسالة الكرت أو ألغي الكرت'); return; }
+      if (giftMsg) giftMsg.classList.remove('field-err');
       Cart.add({
         id: p.id, qty: Math.max(1, Number(fd.get('qty')) || 1), color: fd.get('color') || '', size: fd.get('size') || '',
-        gift: !!fd.get('gift'), gift_msg: fd.get('gift') ? (fd.get('gift_msg') || '').trim() : '',
+        gift: !!fd.get('gift'), card: !!fd.get('card'), gift_msg: fd.get('card') ? (fd.get('gift_msg') || '').trim() : '',
         name: p.name, price: p.price, price_nopack: p.price_nopack, np: !!p.price_nopack, image: p.image, slug: p.slug
       });
       updateBadge(true); toast('انضافت للسلة 💕'); openDrawer('cart');
@@ -204,10 +208,10 @@
       <a href="/p/${encodeURIComponent(i.p.slug)}"><img src="${esc(i.p.image)}" alt=""></a>
       <div><b>${esc(i.p.name)}</b><small>${details(i)}</small>
         <label class="check gift-note"><input type="checkbox" data-gift="${idx}" ${i.gift ? 'checked' : ''}> ${i.p.price_nopack ? `📦 مع الباكج (+${money(i.p.price - i.p.price_nopack)})` : `🎁 تغليف هدية${GIFT() ? ' (+' + money(GIFT()) + ')' : ''}`}</label>
-        ${i.gift && i.gift_msg ? `<small>💌 "${esc(i.gift_msg)}"</small>` : ''}
+        ${i.card ? `<label class="check gift-note"><input type="checkbox" data-card="${idx}" checked> 💌 كرت برسالة (+${money(CARD())})</label><small>"${esc(i.gift_msg)}"</small>` : ''}
         <div class="qty"><button type="button" data-q="${idx}" data-d="-1" aria-label="أقل">−</button><input value="${i.qty}" readonly aria-label="الكمية"><button type="button" data-q="${idx}" data-d="1" aria-label="أكثر">+</button></div>
       </div>
-      <div><b class="price">${money(unit(i) * i.qty)}</b><button class="remove-btn" data-remove-idx="${idx}">حذف</button></div>
+      <div><b class="price">${money(lineTotal(i))}</b><button class="remove-btn" data-remove-idx="${idx}">حذف</button></div>
     </div>`).join('');
     recalc();
   }
@@ -237,9 +241,11 @@
       Cart.set(items); renderCheckout();
     });
     document.addEventListener('change', (e) => {
+      const c = e.target.closest('[data-card]');
+      if (c) { const items = Cart.get(); const it = items.splice(Number(c.dataset.card), 1)[0]; it.card = false; it.gift_msg = ''; Cart.set(items); Cart.add(it); renderCheckout(); return; }
       const g = e.target.closest('[data-gift]'); if (!g) return;
       const items = Cart.get(); const it = items.splice(Number(g.dataset.gift), 1)[0];
-      it.gift = g.checked; if (!g.checked) it.gift_msg = '';
+      it.gift = g.checked;
       Cart.set(items); Cart.add(it); renderCheckout();
     });
     $('[data-apply-coupon]').addEventListener('click', async () => {
@@ -272,7 +278,7 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: form.name.value, phone: form.phone.value, city: form.city.value, address: form.address.value, notes: form.notes.value,
-            coupon: coupon.code, items: Cart.get().map(i => ({ id: i.id, qty: i.qty, color: i.color, size: i.size, gift: i.gift, gift_msg: i.gift_msg }))
+            coupon: coupon.code, items: Cart.get().map(i => ({ id: i.id, qty: i.qty, color: i.color, size: i.size, gift: i.gift, card: i.card, gift_msg: i.gift_msg }))
           })
         });
         const d = await r.json();
