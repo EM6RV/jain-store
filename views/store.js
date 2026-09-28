@@ -3,6 +3,7 @@ const { h, money, parseImages, list, STATUSES, fmtDate, waLink } = require('../l
 const { icon } = require('./layout');
 
 const img0 = (p) => parseImages(p)[0] || '/images/hero-box.jpg';
+const hasNopack = (p) => p.price_nopack > 0 && p.price_nopack < p.price;
 
 function priceTag(p) {
   return `<span class="price">${money(p.price)}</span>${p.old_price && p.old_price > p.price ? `<s class="old-price">${money(p.old_price)}</s>` : ''}`;
@@ -22,8 +23,8 @@ function productCard(p) {
   <div class="card-body">
     <h3><a href="/p/${encodeURIComponent(p.slug)}">${h(p.name)}</a></h3>
     <div class="card-foot">
-      <div class="prices">${priceTag(p)}</div>
-      ${out ? '' : `<button class="add-btn" data-quick-add="${p.id}" data-needs-options="${list(p.colors).length > 1 || list(p.sizes).length ? 1 : 0}" data-slug="${h(p.slug)}" aria-label="أضيفي ${h(p.name)} للسلة">+</button>`}
+      <div class="prices">${priceTag(p)}${hasNopack(p) ? `<small class="nopack-line">بدون باكج ${money(p.price_nopack)}</small>` : ''}</div>
+      ${out ? '' : `<button class="add-btn" data-quick-add="${p.id}" data-needs-options="${list(p.colors).length > 1 || list(p.sizes).length || hasNopack(p) ? 1 : 0}" data-slug="${h(p.slug)}" aria-label="أضيفي ${h(p.name)} للسلة">+</button>`}
     </div>
   </div>
 </article>`;
@@ -213,16 +214,21 @@ function product({ p, cat, related, s, url }) {
       <div class="product-info">
         ${cat ? `<a class="kicker" href="/shop?cat=${h(cat.slug)}">${h(cat.name)}</a>` : ''}
         <h1>${h(p.name)}</h1>
-        <div class="product-price">${priceTag(p)}</div>
+        <div class="product-price" data-live-price>${priceTag(p)}</div>
+        ${hasNopack(p) ? `<p class="nopack-note">السعر مع الباكج الكامل — وتقدري تختاري القطعة فقط بـ ${money(p.price_nopack)}</p>` : ''}
         <p class="stock ${out ? 'out' : p.stock <= 3 ? 'low' : ''}">${out ? 'نفدت الكمية حالياً' : p.stock <= 3 ? `باقي ${p.stock} قطع فقط!` : '✓ متوفر'}</p>
-        <form class="buy-form" data-product='${h(JSON.stringify({ id: p.id, name: p.name, price: p.price, image: imgs[0], slug: p.slug, stock: p.stock }))}'>
+        <form class="buy-form" data-product='${h(JSON.stringify({ id: p.id, name: p.name, price: p.price, price_nopack: hasNopack(p) ? p.price_nopack : null, image: imgs[0], slug: p.slug, stock: p.stock }))}'>
           ${colors.length ? `<fieldset><legend>اللون</legend><div class="opt-row">${colors.map((c, i) => `<label class="opt"><input type="radio" name="color" value="${h(c)}" ${i === 0 ? 'checked' : ''}><span>${h(c)}</span></label>`).join('')}</div></fieldset>` : ''}
           ${sizes.length ? `<fieldset><legend>المقاس</legend><div class="opt-row">${sizes.map((c, i) => `<label class="opt"><input type="radio" name="size" value="${h(c)}" ${i === 0 ? 'checked' : ''}><span>${h(c)}</span></label>`).join('')}</div></fieldset>` : ''}
           <fieldset><legend>الكمية</legend>
             <div class="qty"><button type="button" data-step="-1" aria-label="أقل">−</button><input type="number" name="qty" value="1" min="1" max="${Math.max(1, p.stock)}" inputmode="numeric" aria-label="الكمية"><button type="button" data-step="1" aria-label="أكثر">+</button></div>
           </fieldset>
           <div class="gift-box">
-            <label class="check"><input type="checkbox" name="gift" value="1" checked> 🎁 تغليف هدية ${Number(s.gift_wrap_price) > 0 ? `(+${money(s.gift_wrap_price)})` : '(مجاناً)'}</label>
+            ${hasNopack(p) ? `<fieldset class="pack-choice"><legend>الباكج</legend>
+              <label class="pack-opt"><input type="radio" name="gift" value="1" checked data-price="${p.price}"><span><b>📦 مع الباكج الكامل</b><small>${h(s.pack_text)}</small></span><em>${money(p.price)}</em></label>
+              <label class="pack-opt"><input type="radio" name="gift" value="" data-price="${p.price_nopack}"><span><b>القطعة فقط</b><small>بدون باكج — توفّري ${money(p.price - p.price_nopack)}</small></span><em>${money(p.price_nopack)}</em></label>
+            </fieldset>`
+            : `<label class="check"><input type="checkbox" name="gift" value="1" checked> 🎁 تغليف هدية ${Number(s.gift_wrap_price) > 0 ? `(+${money(s.gift_wrap_price)})` : '(مجاناً)'}</label>`}
             <textarea name="gift_msg" rows="2" maxlength="200" placeholder="رسالة على الكرت (اختياري) — مثلاً: كل عام وأنتِ بخير يا أحلى أخت 💕"></textarea>
           </div>
           <div class="buy-actions">
@@ -245,7 +251,7 @@ ${related.length ? `<section class="section">
   </div>
 </section>` : ''}
 <div class="sticky-buy only-mobile" ${out ? 'hidden' : ''}>
-  <div><b>${h(p.name)}</b><span>${money(p.price)}</span></div>
+  <div><b>${h(p.name)}</b><span data-sticky-price>${money(p.price)}</span></div>
   <button class="btn btn-primary" data-sticky-add>أضيفي للسلة</button>
 </div>`;
 }

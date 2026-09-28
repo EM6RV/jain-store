@@ -13,7 +13,7 @@ const head = (title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta ch
 <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=3"></head>`;
+<link rel="stylesheet" href="/css/admin.css?v=4"></head>`;
 
 const statusBadge = (st) => `<span class="status" style="--c:${(STATUSES[st] || {}).color || '#999'}">${(STATUSES[st] || {}).label || h(st)}</span>`;
 
@@ -33,7 +33,7 @@ function layout({ title, active, body, flash, newOrders }) {
   <div class="content">${body}</div>
 </div>
 <div class="side-overlay" data-toggle-side></div>
-<script src="/js/admin.js?v=3" defer></script>
+<script src="/js/admin.js?v=4" defer></script>
 </body></html>`;
 }
 
@@ -132,7 +132,7 @@ ${shipCard({ o, offices, suggested, links, ownerSet })}
   <h2>القطع</h2>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>القطعة</th><th>التفاصيل</th><th>السعر</th><th>الكمية</th><th>المجموع</th></tr></thead><tbody>
   ${items.map(i => `<tr><td><img class="thumb" src="${h(i.image || '/images/hero-box.jpg')}" alt=""></td><td>${h(i.name)}</td>
-    <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.gift ? '<br>🎁 تغليف هدية' : ''}${i.gift_msg ? `<br><i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
+    <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.pack === 'without' ? '<br>بدون باكج' : i.pack === 'with' ? '<br>📦 مع الباكج' : i.gift ? '<br>🎁 تغليف هدية' : ''}${i.gift_msg ? `<br><i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
     <td>${money(i.price)}</td><td>${i.qty}</td><td><b>${money(i.price * i.qty)}</b></td></tr>`).join('')}
   </tbody></table></div>
   <div class="totals"><div><span>المجموع</span><b>${money(o.subtotal)}</b></div><div><span>التوصيل</span><b>${money(o.delivery)}</b></div>
@@ -151,7 +151,7 @@ h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:18px
 <body><header><img src="/images/logo.png" height="56" alt="JAIN"><div><h1>فاتورة <span dir="ltr">${h(o.code)}</span></h1><small>${fmtDate(o.created_at)}</small></div></header>
 <div class="box"><b>${h(o.name)}</b> — <span dir="ltr">${h(o.phone)}</span><br>${h(o.city)} — ${h(o.address)}${o.notes ? `<br>ملاحظات: ${h(o.notes)}` : ''}</div>
 <table><thead><tr><th>القطعة</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>
-${items.map(i => `<tr><td>${h(i.name)}${i.color ? ' — ' + h(i.color) : ''}${i.size ? ' — مقاس ' + h(i.size) : ''}${i.gift ? ' 🎁' : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
+${items.map(i => `<tr><td>${h(i.name)}${i.color ? ' — ' + h(i.color) : ''}${i.size ? ' — مقاس ' + h(i.size) : ''}${i.pack === 'without' ? ' — بدون باكج' : i.pack === 'with' ? ' — مع الباكج' : i.gift ? ' 🎁' : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty)}</td></tr>`).join('')}
 </tbody></table>
 <div class="tot"><div><span>المجموع</span><span>${money(o.subtotal)}</span></div><div><span>التوصيل</span><span>${money(o.delivery)}</span></div>${o.discount ? `<div><span>الخصم</span><span>-${money(o.discount)}</span></div>` : ''}<div class="g"><span>المطلوب عند الاستلام</span><span>${money(o.total)}</span></div></div>
 <footer>شكراً لثقتك بـ ${h(s.store_name)} 💕 — لأنكِ تستحقين كل ما هو جميل</footer>
@@ -170,7 +170,7 @@ function products({ products, q }) {
 ${products.map(p => `<tr>
   <td><img class="thumb" src="${h(parseImages(p)[0] || '/images/hero-box.jpg')}" alt=""></td>
   <td><a href="/admin/products/${p.id}"><b>${h(p.name)}</b></a>${p.pinned ? ' 📌' : ''}${p.badge ? `<br><small class="tag">${h(p.badge)}</small>` : ''}</td>
-  <td>${h(p.cat || '—')}</td><td>${money(p.price)}${p.old_price ? `<br><s class="muted">${money(p.old_price)}</s>` : ''}</td>
+  <td>${h(p.cat || '—')}</td><td>${money(p.price)}${p.old_price ? `<br><s class="muted">${money(p.old_price)}</s>` : ''}${p.price_nopack ? `<br><small class="muted">بدون باكج: ${money(p.price_nopack)}</small>` : ''}</td>
   <td>${p.cost ? `<b class="pos">${money(p.price - p.cost)}</b>` : '<small class="muted">حطي التكلفة</small>'}</td>
   <td class="${p.stock <= 0 ? 'neg' : p.stock <= 3 ? 'warn' : ''}">${p.stock}</td><td>${p.sold}</td>
   <td><form method="post" action="/admin/products/${p.id}/toggle"><button class="switch ${p.visible ? 'on' : ''}" title="إظهار/إخفاء">${p.visible ? 'ظاهر' : 'مخفي'}</button></form></td>
@@ -189,8 +189,9 @@ function productForm({ p, cats }) {
       <label>اسم المنتج *<input name="name" required value="${h(p.name)}"></label>
       <label>الوصف<textarea name="description" rows="5">${h(p.description)}</textarea></label>
       <div class="grid2 tight">
-        <label>السعر (د.ل) *<input type="number" step="0.5" min="0" name="price" required value="${h(p.price ?? '')}"></label>
+        <label>السعر مع الباكج (د.ل) *<input type="number" step="0.5" min="0" name="price" required value="${h(p.price ?? '')}"></label>
         <label>السعر قبل الخصم<input type="number" step="0.5" min="0" name="old_price" value="${h(p.old_price ?? '')}" placeholder="اختياري"></label>
+        <label>السعر بدون باكج 📦 <small>(اختياري — السعر فوق هو مع الباكج)</small><input type="number" step="0.5" min="0" name="price_nopack" value="${h(p.price_nopack ?? '')}" placeholder="اتركيه فارغ إذا ما في خيار بدون باكج"></label>
         <label>سعر الشراء (التكلفة) 💰<input type="number" step="0.5" min="0" name="cost" value="${h(p.cost || '')}" placeholder="لحساب الأرباح — لا يظهر للزبائن" data-cost></label>
         <label>ربحك من القطعة<output class="profit-out" data-profit-out>—</output></label>
         <label>الكمية المتوفرة<input type="number" min="0" name="stock" value="${h(p.stock ?? 0)}"></label>
@@ -257,9 +258,11 @@ function cities({ cities }) {
   <form class="inline-form" method="post" action="/admin/cities"><input name="name" placeholder="اسم المدينة" required><input name="fee" type="number" step="0.5" min="0" placeholder="سعر التوصيل"><button class="btn">إضافة</button></form>
 </section>
 <form class="card" method="post" action="/admin/cities/save">
-  <div class="row-between"><h2>أسعار التوصيل</h2><button class="btn">حفظ الكل</button></div>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>المدينة</th><th>سعر التوصيل (د.ل)</th><th>مفعّلة</th><th></th></tr></thead><tbody>
-  ${cities.map(c => `<tr><td><input type="hidden" name="id" value="${c.id}">${h(c.name)}</td>
+  <div class="row-between wrap"><h2>أسعار التوصيل <small class="muted">(${cities.filter(c => c.active).length} مفعّلة من ${cities.length})</small></h2><button class="btn">حفظ الكل</button></div>
+  <p class="muted small">المدن غير المفعّلة ما تظهر للزبائن. فعّلي اللي توصلون لها وعدّلي السعر، ثم اضغطي "حفظ الكل".</p>
+  <input class="city-filter" type="search" placeholder="🔍 ابحثي عن مدينة..." data-row-filter>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>المدينة</th><th>سعر التوصيل (د.ل)</th><th><label class="check"><input type="checkbox" data-check-all> مفعّلة</label></th><th></th></tr></thead><tbody>
+  ${cities.map(c => `<tr class="${c.active ? '' : 'row-off'}"><td><input type="hidden" name="id" value="${c.id}">${h(c.name)}</td>
     <td><input type="number" name="fee" step="0.5" min="0" value="${c.fee}" style="width:110px"></td>
     <td><input type="checkbox" name="active" value="${c.id}" ${c.active ? 'checked' : ''}></td>
     <td><button class="btn sm danger ghost" formaction="/admin/cities/${c.id}/delete" data-confirm="حذف ${h(c.name)}؟">حذف</button></td></tr>`).join('')}
@@ -296,7 +299,8 @@ function content({ s, products }) {
     ${s.prize_image ? '<label class="check"><input type="checkbox" name="remove_prize_image" value="1"> حذف الصورة</label>' : ''}
   </section>
   <section class="card"><h2>الصفحات والنصوص</h2>
-    ${f('gift_wrap_price', 'سعر تغليف الهدية لكل قطعة (0 = مجاني)')}
+    ${f('pack_text', 'وصف الباكج (يظهر للزبونة عند اختيار مع/بدون باكج)')}
+    ${f('gift_wrap_price', 'سعر تغليف الهدية للمنتجات اللي ما لها سعر بدون باكج (0 = مجاني)')}
     ${f('about_text', 'من نحن', 6)}${f('exchange_policy', 'سياسة الاستبدال', 4)}
     ${f('faq', 'الأسئلة الشائعة — السطر الأول سؤال والباقي جواب، واتركي سطراً فارغاً بين كل سؤال', 10)}
     ${f('footer_text', 'نص الفوتر')}
@@ -383,7 +387,12 @@ function shipCard({ o, offices, suggested, links, ownerSet }) {
 
 // ---------- مكاتب التوصيل والإشعارات ----------
 function offices({ offices, cities, s }) {
-  const cityChecks = (sel) => `<div class="city-checks">${cities.map(c => `<label class="check"><input type="checkbox" name="cities" value="${h(c.name)}" ${sel.includes(c.name) ? 'checked' : ''}> ${h(c.name)}</label>`).join('')}</div>`;
+  const cityChecks = (sel) => `<input class="city-filter" type="search" placeholder="🔍 ابحثي عن مدينة..." data-city-filter>
+  <div class="city-checks">${cities.map(c => `<label class="check ${c.active ? '' : 'inactive'}" title="${c.active ? 'توصيل ' + c.fee + ' د.ل' : 'موقوفة — تتفعّل إذا اخترتيها'}"><input type="checkbox" name="cities" value="${h(c.name)}" ${sel.includes(c.name) ? 'checked' : ''}> ${h(c.name)}</label>`).join('')}</div>
+  <div class="grid2 tight new-cities">
+    <label>مدن أخرى غير موجودة <small>(اكتبيها وافصلي بفاصلة: مدينة1، مدينة2)</small><input name="new_cities" placeholder="مثل: الهواري، سيدي حسين"></label>
+    <label>سعر التوصيل للمدن الجديدة (د.ل)<input name="new_fee" type="number" step="0.5" min="0" placeholder="مثل 20"></label>
+  </div>`;
   return `
 <section class="card">
   <h2>📲 رقمك لاستلام الإشعارات</h2>
@@ -412,7 +421,7 @@ function offices({ offices, cities, s }) {
       <label>اسم المكتب<input name="name" required placeholder="مثل: مكتب الأمين للتوصيل"></label>
       <label>رقم واتساب المكتب<input name="phone" placeholder="09XXXXXXXX" dir="ltr"></label>
     </div>
-    <label>المدن اللي يغطيها <small>(حتى يقترحه النظام تلقائياً حسب مدينة الزبونة)</small></label>${cityChecks([])}
+    <label>المدن اللي يغطيها <small>(حتى يقترحه النظام تلقائياً حسب مدينة الزبونة — الرمادية موقوفة وتتفعّل إذا اخترتيها)</small></label>${cityChecks([])}
     <label>مفتاح CallMeBot للمكتب <small>(اختياري — إذا المكتب فعّله تصله الرسائل تلقائياً)</small><input name="callmebot_key" dir="ltr"></label>
     <button class="btn">إضافة المكتب</button>
   </form>

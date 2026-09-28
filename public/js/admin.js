@@ -102,6 +102,20 @@
     price.addEventListener('input', calc); cost.addEventListener('input', calc); calc();
   }
 
+  // بحث في المدن
+  $$('[data-city-filter]').forEach(inp => inp.addEventListener('input', () => {
+    const q = inp.value.trim(); const box = inp.nextElementSibling;
+    $$('label', box).forEach(l => { l.hidden = q && !l.textContent.includes(q); });
+  }));
+  $$('[data-row-filter]').forEach(inp => inp.addEventListener('input', () => {
+    const q = inp.value.trim();
+    $$('tbody tr', inp.closest('form')).forEach(tr => { tr.hidden = q && !tr.cells[0].textContent.includes(q); });
+  }));
+  // تحديد/إلغاء كل المدن الظاهرة
+  $$('[data-check-all]').forEach(all => all.addEventListener('change', () => {
+    $$('tbody tr:not([hidden]) input[name=active]', all.closest('form')).forEach(c => { c.checked = all.checked; });
+  }));
+
   // منع الإرسال المزدوج
   document.addEventListener('submit', (e) => {
     if (e.defaultPrevented) return;

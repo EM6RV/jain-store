@@ -84,7 +84,7 @@ router.get('/cart', async (req, res) => {
 });
 
 function orderWhatsApp(order, items, s, base) {
-  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.gift ? ' 🎁' : ''}${i.gift_msg ? `\n   رسالة الكرت: ${i.gift_msg}` : ''}`);
+  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.pack === 'without' ? ' (بدون باكج)' : i.pack === 'with' ? ' (مع الباكج)' : i.gift ? ' 🎁' : ''}${i.gift_msg ? `\n   رسالة الكرت: ${i.gift_msg}` : ''}`);
   const text = `طلب جديد من موقع JAIN 💕\nرقم الطلب: ${order.code}\nالاسم: ${order.name}\nالهاتف: ${order.phone}\nالمدينة: ${order.city}\nالعنوان: ${order.address}\n\n${lines.join('\n')}\n\nالتوصيل: ${money(order.delivery)}${order.discount ? `\nالخصم: -${money(order.discount)}` : ''}\nالإجمالي: ${money(order.total)}${order.notes ? `\nملاحظات: ${order.notes}` : ''}\n\nتتبع الطلب: ${base}/track?code=${order.code}`;
   return s.whatsapp ? waLink(s.whatsapp, text) : '';
 }
@@ -128,8 +128,8 @@ router.get('/healthz', (req, res) => res.json({ ok: true }));
 router.get('/api/products', async (req, res) => {
   const ids = String(req.query.ids || '').split(',').map(Number).filter(n => n > 0).slice(0, 50);
   if (!ids.length) return res.json([]);
-  const rows = await db.all(`SELECT id, name, slug, price, stock, images, visible FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
-  res.json(rows.filter(r => r.visible).map(r => ({ id: r.id, name: r.name, slug: r.slug, price: r.price, stock: r.stock, image: parseImages(r)[0] || '/images/hero-box.jpg' })));
+  const rows = await db.all(`SELECT id, name, slug, price, price_nopack, stock, images, visible FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+  res.json(rows.filter(r => r.visible).map(r => ({ id: r.id, name: r.name, slug: r.slug, price: r.price, price_nopack: r.price_nopack > 0 && r.price_nopack < r.price ? r.price_nopack : null, stock: r.stock, image: parseImages(r)[0] || '/images/hero-box.jpg' })));
 });
 
 async function findCoupon(code, subtotal) {
@@ -174,8 +174,12 @@ router.post('/api/orders', async (req, res) => {
     if (!p) return res.json({ ok: false, error: 'إحدى القطع لم تعد متوفرة، حدّثي السلة' }, 400);
     need[p.id] = (need[p.id] || 0) + qty;
     const colors = list(p.colors), sizes = list(p.sizes);
+    // المنتج له سعر بدون باكج؟ السعر الأساسي = مع الباكج، و"gift" = الزبونة اختارت الباكج
+    const hasNopack = p.price_nopack > 0 && p.price_nopack < p.price;
+    const withPack = !!i.gift;
     items.push({
-      product_id: p.id, name: p.name, price: p.price, qty,
+      product_id: p.id, name: p.name, price: hasNopack && !withPack ? p.price_nopack : p.price, qty,
+      pack: hasNopack ? (withPack ? 'with' : 'without') : null, extra: !hasNopack && withPack ? giftPrice : 0,
       color: colors.includes(i.color) ? i.color : (colors[0] || ''),
       size: sizes.includes(String(i.size)) ? String(i.size) : (sizes[0] || ''),
       gift: i.gift ? 1 : 0, gift_msg: i.gift ? String(i.gift_msg || '').slice(0, 200) : '',
@@ -185,7 +189,7 @@ router.post('/api/orders', async (req, res) => {
   for (const [id, q] of Object.entries(need)) {
     if (byId[id].stock < q) return res.json({ ok: false, error: `الكمية المتوفرة من "${byId[id].name}" هي ${byId[id].stock} فقط` }, 400);
   }
-  const subtotal = items.reduce((a, i) => a + i.price * i.qty + (i.gift ? giftPrice : 0), 0);
+  const subtotal = items.reduce((a, i) => a + i.price * i.qty + i.extra, 0);
   const cp = await findCoupon(b.coupon, subtotal);
   const discount = cp.error ? 0 : cp.discount;
   const delivery = Number(city.fee) || 0;
@@ -198,8 +202,8 @@ router.post('/api/orders', async (req, res) => {
   }];
   for (const i of items) {
     stmts.push({
-      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image, cost) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?,?)',
-      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image, i.cost]
+      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image, cost, pack) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?,?,?)',
+      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image, i.cost, i.pack]
     });
   }
   for (const [id, q] of Object.entries(need)) stmts.push({ sql: 'UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ? WHERE id = ?', args: [q, q, Number(id)] });

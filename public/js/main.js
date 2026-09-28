@@ -9,6 +9,10 @@
   const money = (n) => { const v = Number(n || 0); return (Number.isInteger(v) ? v : v.toFixed(2)) + ' د.ل'; };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GIFT = () => Number(window.GIFT_PRICE || 0);
+  // السعر الأساسي = مع الباكج. إذا المنتج له سعر بدون باكج والزبونة ألغت الباكج، ننزل للسعر الأقل
+  const unit = (i) => (i.p.price_nopack && !i.gift ? i.p.price_nopack : i.p.price);
+  const extra = (i) => (!i.p.price_nopack && i.gift ? GIFT() : 0);
+  const lineTotal = (i) => unit(i) * i.qty + extra(i);
 
   // ---------- تخزين السلة ----------
   const KEY = 'jain_cart';
@@ -17,7 +21,7 @@
     set(items) { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { } updateBadge(); },
     add(item) {
       const items = Cart.get();
-      const key = (i) => [i.id, i.color || '', i.size || ''].join('|');
+      const key = (i) => [i.id, i.color || '', i.size || '', i.np ? (i.gift ? 'pack' : 'nopack') : ''].join('|');
       const found = items.find(i => key(i) === key(item));
       if (found) { found.qty = Math.min(20, found.qty + item.qty); found.gift = item.gift; if (item.gift_msg) found.gift_msg = item.gift_msg; }
       else items.push(item);
@@ -46,10 +50,10 @@
       const valid = items.filter(i => byId[i.id]);
       if (valid.length !== items.length) Cart.set(valid);
       return valid.map(i => ({ ...i, p: byId[i.id] }));
-    } catch { return items.map(i => ({ ...i, p: { name: i.name, price: i.price, image: i.image, slug: i.slug, stock: 99 } })); }
+    } catch { return items.map(i => ({ ...i, p: { name: i.name, price: i.price, price_nopack: i.price_nopack || null, image: i.image, slug: i.slug, stock: 99 } })); }
   }
 
-  const details = (i) => [i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(esc).join(' · ');
+  const details = (i) => [i.color, i.size ? 'مقاس ' + i.size : '', i.p && i.p.price_nopack ? (i.gift ? '📦 مع الباكج' : 'بدون باكج') : ''].filter(Boolean).map(esc).join(' · ');
 
   // ---------- الأدراج ----------
   const overlay = $('.overlay');
@@ -78,9 +82,9 @@
     }
     box.innerHTML = items.map((i, idx) => `<div class="mini-item">
       <img src="${esc(i.p.image)}" alt="">
-      <div><b>${esc(i.p.name)}</b><small>${details(i)}${i.gift ? ' 🎁' : ''}</small><div class="price">${i.qty} × ${money(i.p.price)}</div></div>
+      <div><b>${esc(i.p.name)}</b><small>${details(i)}${!i.p.price_nopack && i.gift ? ' 🎁' : ''}</small><div class="price">${i.qty} × ${money(unit(i))}</div></div>
       <button class="remove-btn" data-remove-idx="${idx}" aria-label="حذف">✕</button></div>`).join('');
-    const total = items.reduce((a, i) => a + i.p.price * i.qty + (i.gift ? GIFT() : 0), 0);
+    const total = items.reduce((a, i) => a + lineTotal(i), 0);
     $('[data-mini-total]').textContent = money(total);
   }
   document.addEventListener('click', (e) => {
@@ -116,16 +120,27 @@
     $$('[data-step]', buy).forEach(btn => btn.addEventListener('click', () => {
       qty.value = Math.max(1, Math.min(Number(qty.max) || 20, (Number(qty.value) || 1) + Number(btn.dataset.step)));
     }));
-    const giftCb = $('input[name=gift]', buy); const giftMsg = $('textarea[name=gift_msg]', buy);
-    const syncGift = () => { if (giftMsg) giftMsg.hidden = !giftCb.checked; };
-    if (giftCb) { giftCb.addEventListener('change', syncGift); syncGift(); }
+    const giftMsg = $('textarea[name=gift_msg]', buy);
+    const live0 = $('[data-live-price]'); const packHtml = live0 ? live0.innerHTML : '';
+    const syncGift = () => {
+      const on = !!new FormData(buy).get('gift');
+      if (giftMsg) giftMsg.hidden = !on;
+      // تحديث السعر المعروض حسب اختيار الباكج
+      if (p.price_nopack) {
+        const v = on ? p.price : p.price_nopack;
+        const live = $('[data-live-price]'); if (live) live.innerHTML = on ? packHtml : `<span class="price">${money(v)}</span>`;
+        $$('.pack-opt', buy).forEach(l => l.classList.toggle('on', $('input', l).checked));
+        const st = $('[data-sticky-price]'); if (st) st.textContent = money(v);
+      }
+    };
+    $$('input[name=gift]', buy).forEach(x => x.addEventListener('change', syncGift)); syncGift();
     buy.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(buy);
       Cart.add({
         id: p.id, qty: Math.max(1, Number(fd.get('qty')) || 1), color: fd.get('color') || '', size: fd.get('size') || '',
         gift: !!fd.get('gift'), gift_msg: fd.get('gift') ? (fd.get('gift_msg') || '').trim() : '',
-        name: p.name, price: p.price, image: p.image, slug: p.slug
+        name: p.name, price: p.price, price_nopack: p.price_nopack, np: !!p.price_nopack, image: p.image, slug: p.slug
       });
       updateBadge(true); toast('انضافت للسلة 💕'); openDrawer('cart');
     });
@@ -188,15 +203,15 @@
     list.innerHTML = current.map((i, idx) => `<div class="cart-line">
       <a href="/p/${encodeURIComponent(i.p.slug)}"><img src="${esc(i.p.image)}" alt=""></a>
       <div><b>${esc(i.p.name)}</b><small>${details(i)}</small>
-        <label class="check gift-note"><input type="checkbox" data-gift="${idx}" ${i.gift ? 'checked' : ''}> 🎁 تغليف هدية${GIFT() ? ' (+' + money(GIFT()) + ')' : ''}</label>
+        <label class="check gift-note"><input type="checkbox" data-gift="${idx}" ${i.gift ? 'checked' : ''}> ${i.p.price_nopack ? `📦 مع الباكج (+${money(i.p.price - i.p.price_nopack)})` : `🎁 تغليف هدية${GIFT() ? ' (+' + money(GIFT()) + ')' : ''}`}</label>
         ${i.gift && i.gift_msg ? `<small>💌 "${esc(i.gift_msg)}"</small>` : ''}
         <div class="qty"><button type="button" data-q="${idx}" data-d="-1" aria-label="أقل">−</button><input value="${i.qty}" readonly aria-label="الكمية"><button type="button" data-q="${idx}" data-d="1" aria-label="أكثر">+</button></div>
       </div>
-      <div><b class="price">${money(i.p.price * i.qty)}</b><button class="remove-btn" data-remove-idx="${idx}">حذف</button></div>
+      <div><b class="price">${money(unit(i) * i.qty)}</b><button class="remove-btn" data-remove-idx="${idx}">حذف</button></div>
     </div>`).join('');
     recalc();
   }
-  function subtotal() { return current.reduce((a, i) => a + i.p.price * i.qty + (i.gift ? GIFT() : 0), 0); }
+  function subtotal() { return current.reduce((a, i) => a + lineTotal(i), 0); }
   function recalc() {
     const form = $('#checkout'); if (!form) return;
     const sub = subtotal();
@@ -223,7 +238,9 @@
     });
     document.addEventListener('change', (e) => {
       const g = e.target.closest('[data-gift]'); if (!g) return;
-      const items = Cart.get(); items[Number(g.dataset.gift)].gift = g.checked; Cart.set(items); renderCheckout();
+      const items = Cart.get(); const it = items.splice(Number(g.dataset.gift), 1)[0];
+      it.gift = g.checked; if (!g.checked) it.gift_msg = '';
+      Cart.set(items); Cart.add(it); renderCheckout();
     });
     $('[data-apply-coupon]').addEventListener('click', async () => {
       const code = form.coupon.value.trim(); const msg = $('[data-coupon-msg]');

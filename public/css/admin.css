@@ -207,3 +207,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); width: 1
 .help ol { padding-inline-start: 20px; line-height: 2; }
 code { background: var(--soft); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
 .narrow-card { max-width: 520px; }
+
+/* المدن */
+.city-filter { margin-bottom: 8px; max-width: 320px; }
+.city-checks .check.inactive { color: #a4939c; }
+.new-cities { margin-top: 4px; }
+.tbl tr.row-off td { background: #faf6f8; color: #9c8a94; }

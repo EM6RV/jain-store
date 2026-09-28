@@ -135,13 +135,14 @@ module.exports = function (router) {
       String(b.name || '').trim(), await uniqueSlug(b.slug || b.name, id), b.description || '',
       Number(b.price) || 0, b.old_price ? Number(b.old_price) : null, b.category_id ? Number(b.category_id) : null,
       b.colors || '', b.sizes || '', parseInt(b.stock, 10) || 0, b.badge || '', JSON.stringify(images), video,
-      b.visible ? 1 : 0, b.pinned ? 1 : 0, Number(b.cost) || 0
+      b.visible ? 1 : 0, b.pinned ? 1 : 0, Number(b.cost) || 0,
+      Number(b.price_nopack) > 0 && Number(b.price_nopack) < Number(b.price) ? Number(b.price_nopack) : null
     ];
     if (id) {
-      await db.run(`UPDATE products SET name=?, slug=?, description=?, price=?, old_price=?, category_id=?, colors=?, sizes=?, stock=?, badge=?, images=?, video=?, visible=?, pinned=?, cost=? WHERE id=?`, [...row, id]);
+      await db.run(`UPDATE products SET name=?, slug=?, description=?, price=?, old_price=?, category_id=?, colors=?, sizes=?, stock=?, badge=?, images=?, video=?, visible=?, pinned=?, cost=?, price_nopack=? WHERE id=?`, [...row, id]);
       return id;
     }
-    const r = await db.run(`INSERT INTO products (name, slug, description, price, old_price, category_id, colors, sizes, stock, badge, images, video, visible, pinned, cost) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, row);
+    const r = await db.run(`INSERT INTO products (name, slug, description, price, old_price, category_id, colors, sizes, stock, badge, images, video, visible, pinned, cost, price_nopack) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, row);
     return r.lastId;
   }
   router.post('/admin/products/new', auth, async (req, res) => {
@@ -277,18 +278,44 @@ module.exports = function (router) {
       (SELECT COUNT(*) FROM orders o WHERE o.office_id = f.id AND o.status = 'shipped') AS pending_n,
       (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.office_id = f.id AND o.status = 'shipped') AS pending_t
       FROM offices f ORDER BY f.active DESC, f.name`);
-    const cities = await db.all('SELECT name FROM cities WHERE active = 1 ORDER BY sort, name');
+    const cities = await db.all('SELECT name, fee, active FROM cities ORDER BY active DESC, sort, name');
     await render(req, res, 'مكاتب التوصيل والإشعارات', 'offices', A.offices({ offices, cities, s: await getSettings() }));
   });
-  const officeRow = (b) => [String(b.name || '').trim(), String(b.phone || '').trim(), [].concat(b.cities || []).join(','), String(b.callmebot_key || '').trim()];
+  // المدن المختارة + أي مدن جديدة مكتوبة في خانة "مدن أخرى" (تُضاف لقائمة التوصيل تلقائياً)
+  async function officeCities(req) {
+    const b = req.body;
+    const picked = [].concat(b.cities || []).map(x => String(x).trim()).filter(Boolean);
+    const typed = String(b.new_cities || '').split(/[,،\n]+/).map(x => x.trim()).filter(x => x.length > 1 && x.length < 40);
+    const fee = Number(b.new_fee);
+    const existing = new Map((await db.all('SELECT id, name, active FROM cities')).map(c => [c.name, c]));
+    const stmts = []; let added = 0, activated = 0;
+    for (const name of typed) {
+      if (existing.has(name)) { picked.push(name); continue; }
+      stmts.push({ sql: 'INSERT INTO cities (name, fee, active, sort) VALUES (?,?,?,?)', args: [name, fee > 0 ? fee : 0, fee > 0 ? 1 : 0, 500] });
+      existing.set(name, { active: fee > 0 ? 1 : 0 }); picked.push(name); added++;
+    }
+    // أي مدينة موقوفة تختاريها للمكتب تتفعّل (بسعرها الحالي)
+    for (const name of picked) {
+      const c = existing.get(name);
+      if (c && c.id && !c.active) { stmts.push({ sql: 'UPDATE cities SET active = 1 WHERE id = ?', args: [c.id] }); activated++; }
+    }
+    if (stmts.length) await db.batch(stmts);
+    const notes = [];
+    if (added) notes.push(fee > 0 ? `أُضيفت ${added} مدينة جديدة بسعر توصيل ${fee} د.ل` : `أُضيفت ${added} مدينة جديدة لكنها موقوفة — حطي سعر التوصيل وفعّليها من صفحة المدن`);
+    if (activated) notes.push(`تفعّلت ${activated} مدينة بأسعار مبدئية — راجعي أسعارها في صفحة المدن`);
+    return { list: [...new Set(picked)].join(','), notes };
+  }
+  const officeRow = (b, cities) => [String(b.name || '').trim(), String(b.phone || '').trim(), cities, String(b.callmebot_key || '').trim()];
   router.post('/admin/offices', auth, async (req, res) => {
     if (!String(req.body.name || '').trim()) { flash(req, 'اكتبي اسم المكتب', 'err'); return res.redirect('/admin/offices'); }
-    await db.run('INSERT INTO offices (name, phone, cities, callmebot_key) VALUES (?,?,?,?)', officeRow(req.body));
-    flash(req, 'تمت إضافة المكتب ✓'); res.redirect('/admin/offices');
+    const c = await officeCities(req);
+    await db.run('INSERT INTO offices (name, phone, cities, callmebot_key) VALUES (?,?,?,?)', officeRow(req.body, c.list));
+    flash(req, ['تمت إضافة المكتب ✓', ...c.notes].join(' — ')); res.redirect('/admin/offices');
   });
   router.post('/admin/offices/:id', auth, async (req, res) => {
-    await db.run('UPDATE offices SET name = ?, phone = ?, cities = ?, callmebot_key = ?, active = ? WHERE id = ?', [...officeRow(req.body), req.body.active ? 1 : 0, Number(req.params.id)]);
-    flash(req, 'تم حفظ المكتب ✓'); res.redirect('/admin/offices');
+    const c = await officeCities(req);
+    await db.run('UPDATE offices SET name = ?, phone = ?, cities = ?, callmebot_key = ?, active = ? WHERE id = ?', [...officeRow(req.body, c.list), req.body.active ? 1 : 0, Number(req.params.id)]);
+    flash(req, ['تم حفظ المكتب ✓', ...c.notes].join(' — ')); res.redirect('/admin/offices');
   });
   router.post('/admin/offices/:id/delete', auth, async (req, res) => {
     await db.run('DELETE FROM offices WHERE id = ?', [Number(req.params.id)]);
@@ -370,7 +397,7 @@ module.exports = function (router) {
 
   // ---------- المدن والتوصيل ----------
   router.get('/admin/cities', auth, async (req, res) => {
-    const cities = await db.all('SELECT * FROM cities ORDER BY sort, name');
+    const cities = await db.all('SELECT * FROM cities ORDER BY active DESC, sort, name');
     await render(req, res, 'المدن والتوصيل', 'cities', A.cities({ cities }));
   });
   router.post('/admin/cities', auth, async (req, res) => {
