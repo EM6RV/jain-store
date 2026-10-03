@@ -239,3 +239,21 @@ code { background: var(--soft); padding: 1px 6px; border-radius: 6px; font-size:
   .city-name { grid-area: name; } .city-row .del { grid-area: del; } .city-row .fee { grid-area: fee; } .toggle { grid-area: tog; justify-self: end; }
   .city-row .fee input { width: 90px; }
 }
+
+/* ---------- محرّر محتويات الباكج ---------- */
+.field-block { display: grid; gap: 8px; margin: 6px 0 14px; }
+.field-title { font-weight: 600; font-size: 14px; }
+.field-title small { font-weight: 400; color: #8a7f85; }
+.pack-editor { border: 1.5px dashed #e7c6d9; border-radius: 14px; padding: 12px; display: grid; gap: 10px; background: #fff9fc; }
+.pack-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pack-chips:empty { display: none; }
+.pack-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 999px; background: #D14D9B; color: #fff; font-size: 14px; }
+.pack-chip button { border: 0; background: rgba(255,255,255,.25); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 11px; line-height: 1; }
+.pack-chip button:hover { background: rgba(255,255,255,.45); }
+.pack-empty { margin: 0; font-size: 13px; }
+.pack-add { display: flex; gap: 8px; }
+.pack-add input { flex: 1; min-width: 0; }
+.pack-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pack-quick button { border: 1px solid #e7c6d9; background: #fff; color: #9b3d74; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+.pack-quick button:hover { background: #fdeef6; }
+.pack-quick button[hidden] { display: none; }

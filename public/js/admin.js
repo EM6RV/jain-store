@@ -126,4 +126,39 @@
     if (e.defaultPrevented) return;
     const b = e.submitter; if (b && !b.formAction.includes('delete')) setTimeout(() => { b.disabled = true; }, 0);
   });
+
+  // ---------- محتويات الباكج: إضافة وحذف العناصر ----------
+  $$('[data-pack-editor]').forEach(ed => {
+    const hidden = ed.querySelector('input[type=hidden]');
+    const chips = ed.querySelector('[data-chips]');
+    const empty = ed.querySelector('[data-chips-empty]');
+    const input = ed.querySelector('[data-pack-input]');
+    const items = () => Array.from(chips.querySelectorAll('.pack-chip')).map(c => c.firstChild.textContent.trim());
+    const sync = () => {
+      const list = items();
+      hidden.value = list.join(' + ');
+      empty.hidden = list.length > 0;
+      ed.querySelectorAll('[data-pack-quick]').forEach(b => { b.hidden = list.includes(b.dataset.packQuick); });
+    };
+    const add = (text) => {
+      text = String(text || '').replace(/[+،,]/g, ' ').trim();
+      if (!text || items().includes(text)) return;
+      const chip = document.createElement('span');
+      chip.className = 'pack-chip';
+      chip.append(document.createTextNode(text));
+      const del = document.createElement('button');
+      del.type = 'button'; del.setAttribute('data-chip-del', ''); del.setAttribute('aria-label', 'حذف'); del.textContent = '✕';
+      chip.append(del);
+      chips.append(chip); sync();
+    };
+    ed.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-chip-del]');
+      if (del) { del.parentNode.remove(); sync(); return; }
+      const q = e.target.closest('[data-pack-quick]');
+      if (q) { add(q.dataset.packQuick); return; }
+      if (e.target.closest('[data-pack-add]')) { add(input.value); input.value = ''; input.focus(); }
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(input.value); input.value = ''; } });
+    sync();
+  });
 })();

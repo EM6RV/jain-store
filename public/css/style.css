@@ -531,3 +531,8 @@ body.has-sticky .wa-float { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .card-box b { color: var(--primary); }
 .card-box textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--cream); outline: none; resize: vertical; }
 .card-box textarea:focus { border-color: var(--primary); }
+
+/* محتويات الباكج كعناصر صغيرة */
+.pack-opt small.pack-items { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.pack-items i { font-style: normal; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--soft-2); color: var(--ink-2); border: 1px solid var(--line); }
+.pack-opt.on .pack-items i { background: #fff; }

@@ -1,5 +1,5 @@
 // صفحات المتجر (الواجهة)
-const { h, money, parseImages, list, STATUSES, fmtDate, waLink } = require('../lib/util');
+const { h, money, parseImages, packItems, list, STATUSES, fmtDate, waLink } = require('../lib/util');
 const { icon } = require('./layout');
 
 const img0 = (p) => parseImages(p)[0] || '/images/hero-box.jpg';
@@ -225,7 +225,7 @@ function product({ p, cat, related, s, url }) {
           </fieldset>
           <div class="gift-box">
             ${hasNopack(p) ? `<fieldset class="pack-choice"><legend>الباكج</legend>
-              <label class="pack-opt"><input type="radio" name="gift" value="1" checked data-price="${p.price}"><span><b>📦 مع الباكج الكامل</b><small>${h(s.pack_text)}</small></span><em>${money(p.price)}</em></label>
+              <label class="pack-opt"><input type="radio" name="gift" value="1" checked data-price="${p.price}"><span><b>📦 مع الباكج الكامل</b>${(() => { const it = packItems(p.pack_items).length ? packItems(p.pack_items) : packItems(s.pack_text); return it.length ? `<small class="pack-items">${it.map(x => `<i>${h(x)}</i>`).join('')}</small>` : ''; })()}</span><em>${money(p.price)}</em></label>
               <label class="pack-opt"><input type="radio" name="gift" value="" data-price="${p.price_nopack}"><span><b>القطعة فقط</b><small>بدون باكج</small></span><em>${money(p.price_nopack)}</em></label>
             </fieldset>`
             : `<label class="check"><input type="checkbox" name="gift" value="1" checked> 🎁 تغليف هدية ${Number(s.gift_wrap_price) > 0 ? `(+${money(s.gift_wrap_price)})` : '(مجاناً)'}</label>`}

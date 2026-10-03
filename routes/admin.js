@@ -4,7 +4,7 @@
 const crypto = require('node:crypto');
 const { db, getSettings, saveSettings, DEFAULT_SETTINGS } = require('../lib/db');
 const { upload, uploadMany } = require('../lib/uploads');
-const { slugify, parseImages, STATUSES } = require('../lib/util');
+const { slugify, parseImages, packItems, STATUSES } = require('../lib/util');
 const A = require('../views/admin');
 const N = require('../lib/notify');
 
@@ -136,13 +136,14 @@ module.exports = function (router) {
       Number(b.price) || 0, b.old_price ? Number(b.old_price) : null, b.category_id ? Number(b.category_id) : null,
       b.colors || '', b.sizes || '', parseInt(b.stock, 10) || 0, b.badge || '', JSON.stringify(images), video,
       b.visible ? 1 : 0, b.pinned ? 1 : 0, Number(b.cost) || 0,
-      Number(b.price_nopack) > 0 && Number(b.price_nopack) < Number(b.price) ? Number(b.price_nopack) : null
+      Number(b.price_nopack) > 0 && Number(b.price_nopack) < Number(b.price) ? Number(b.price_nopack) : null,
+      packItems(b.pack_items).join(' + ')
     ];
     if (id) {
-      await db.run(`UPDATE products SET name=?, slug=?, description=?, price=?, old_price=?, category_id=?, colors=?, sizes=?, stock=?, badge=?, images=?, video=?, visible=?, pinned=?, cost=?, price_nopack=? WHERE id=?`, [...row, id]);
+      await db.run(`UPDATE products SET name=?, slug=?, description=?, price=?, old_price=?, category_id=?, colors=?, sizes=?, stock=?, badge=?, images=?, video=?, visible=?, pinned=?, cost=?, price_nopack=?, pack_items=? WHERE id=?`, [...row, id]);
       return id;
     }
-    const r = await db.run(`INSERT INTO products (name, slug, description, price, old_price, category_id, colors, sizes, stock, badge, images, video, visible, pinned, cost, price_nopack) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, row);
+    const r = await db.run(`INSERT INTO products (name, slug, description, price, old_price, category_id, colors, sizes, stock, badge, images, video, visible, pinned, cost, price_nopack, pack_items) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, row);
     return r.lastId;
   }
   router.post('/admin/products/new', auth, async (req, res) => {
@@ -428,6 +429,7 @@ module.exports = function (router) {
   router.post('/admin/content', auth, async (req, res) => {
     const b = req.body; const out = {};
     for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in b) out[k] = String(b[k]);
+    if ('pack_text' in b) out.pack_text = packItems(b.pack_text).join(' + ');
     out.prize_enabled = b.prize_enabled ? '1' : '0';
     try {
       for (const f of req.files) if (['hero_image', 'prize_image', 'logo_image'].includes(f.field)) out[f.field] = await upload(f);

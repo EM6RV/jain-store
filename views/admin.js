@@ -1,5 +1,18 @@
 // صفحات لوحة التحكم
-const { h, money, parseImages, STATUSES, fmtDate, waLink } = require('../lib/util');
+const { h, money, parseImages, packItems, STATUSES, fmtDate, waLink } = require('../lib/util');
+
+// محرّر محتويات الباكج: تضيفي وتشيلي العناصر بنفسك
+const PACK_SUGGEST = ['علبة', 'كيس هدية', 'كرت', 'بلونة', 'ستيكر', 'قماشة تلميع', 'وردة', 'شوكولاتة', 'شمعة', 'عطر صغير', 'شريطة'];
+function packEditor(name, value, placeholder) {
+  const items = packItems(value);
+  return `<div class="pack-editor" data-pack-editor>
+    <input type="hidden" name="${name}" value="${h(items.join(' + '))}">
+    <div class="pack-chips" data-chips>${items.map(i => `<span class="pack-chip">${h(i)}<button type="button" data-chip-del aria-label="حذف">✕</button></span>`).join('')}</div>
+    <p class="muted pack-empty" data-chips-empty ${items.length ? 'hidden' : ''}>${h(placeholder)}</p>
+    <div class="pack-add"><input type="text" placeholder="اكتبي عنصر، مثلاً: بلونة" list="pack-suggest" data-pack-input maxlength="40"><button type="button" class="btn sm" data-pack-add>+ إضافة</button></div>
+    <div class="pack-quick">${PACK_SUGGEST.map(x => `<button type="button" data-pack-quick="${h(x)}">+ ${h(x)}</button>`).join('')}</div>
+  </div>`;
+}
 
 const NAV = [
   ['dash', '/admin', '📊', 'الرئيسية'], ['orders', '/admin/orders', '🧾', 'الطلبات'], ['profits', '/admin/profits', '💰', 'الأرباح'], ['products', '/admin/products', '💍', 'المنتجات'],
@@ -197,6 +210,8 @@ function productForm({ p, cats }) {
         <label>الكمية المتوفرة<input type="number" min="0" name="stock" value="${h(p.stock ?? 0)}"></label>
         <label>التصنيف<select name="category_id"><option value="">بدون</option>${cats.map(c => `<option value="${c.id}" ${p.category_id === c.id ? 'selected' : ''}>${h(c.name)}</option>`).join('')}</select></label>
       </div>
+      <div class="field-block"><span class="field-title">📦 محتويات الباكج لهذا المنتج <small>(اتركيها فارغة = يظهر الباكج الافتراضي من "محتوى الموقع")</small></span>
+        ${packEditor('pack_items', p.pack_items, 'ما في عناصر خاصة — يظهر الباكج الافتراضي')}</div>
       <label>الألوان <small>(افصلي بفاصلة: فضي, ذهبي, روز جولد)</small><input name="colors" value="${h(p.colors)}"></label>
       <label>المقاسات <small>(للخواتم: 6, 7, 8 — اتركيها فارغة إذا لا يوجد)</small><input name="sizes" value="${h(p.sizes)}"></label>
       <label>شارة <small>(جديد، عرض، الأكثر طلباً، الكمية محدودة...)</small><input name="badge" value="${h(p.badge)}" list="badges"></label>
@@ -307,7 +322,8 @@ function content({ s, products }) {
     ${s.prize_image ? '<label class="check"><input type="checkbox" name="remove_prize_image" value="1"> حذف الصورة</label>' : ''}
   </section>
   <section class="card"><h2>الصفحات والنصوص</h2>
-    ${f('pack_text', 'وصف الباكج (يظهر للزبونة عند اختيار مع/بدون باكج)')}
+    <div class="field-block"><span class="field-title">📦 الباكج الافتراضي <small>(يظهر لكل المنتجات اللي ما حطيتي لها محتويات خاصة)</small></span>
+      ${packEditor('pack_text', s.pack_text, 'الباكج فاضي — أضيفي عناصر')}</div>
     ${f('card_price', 'سعر كرت الرسالة (د.ل) — 0 = مجاني')}
     ${f('gift_wrap_price', 'سعر تغليف الهدية للمنتجات اللي ما لها سعر بدون باكج (0 = مجاني)')}
     ${f('about_text', 'من نحن', 6)}${f('exchange_policy', 'سياسة الاستبدال', 4)}
