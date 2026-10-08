@@ -1,5 +1,5 @@
 // صفحات لوحة التحكم
-const { h, money, parseImages, packItems, STATUSES, fmtDate, waLink } = require('../lib/util');
+const { thumb, h, money, parseImages, packItems, STATUSES, fmtDate, waLink } = require('../lib/util');
 
 // محرّر محتويات الباكج: تضيفي وتشيلي العناصر بنفسك
 const PACK_SUGGEST = ['علبة', 'كيس هدية', 'كرت', 'بلونة', 'ستيكر', 'قماشة تلميع', 'وردة', 'شوكولاتة', 'شمعة', 'عطر صغير', 'شريطة'];
@@ -46,7 +46,7 @@ function layout({ title, active, body, flash, newOrders }) {
   <div class="content">${body}</div>
 </div>
 <div class="side-overlay" data-toggle-side></div>
-<script src="/js/admin.js?v=5" defer></script>
+<script src="/js/admin.js?v=6" defer></script>
 </body></html>`;
 }
 
@@ -63,7 +63,7 @@ function login({ error }) {
 }
 
 // ---------- الإحصائيات ----------
-function dashboard({ today, pending, sales, delivered, days, top, recent, low }) {
+function dashboard({ today, pending, sales, delivered, days, top, recent, low, imgPending }) {
   // تعبئة آخر 14 يوم
   const map = Object.fromEntries(days.map(d => [d.d, d]));
   const series = [];
@@ -73,6 +73,13 @@ function dashboard({ today, pending, sales, delivered, days, top, recent, low })
   }
   const max = Math.max(1, ...series.map(x => x.t));
   return `
+${imgPending ? `<div data-optimize="auto" style="background:#fff;border:1px solid #f3d6e0;border-radius:14px;padding:14px 16px;margin-bottom:16px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div><b>⚡ تحسين صور المتجر</b><div class="muted" data-opt-msg style="font-size:13px;margin-top:4px">فيه ${imgPending} صورة قديمة نجهزولها نسخ مصغّرة باش الموقع يولّي أسرع ويستهلك أقل — خلّي الصفحة مفتوحة لين يكمل</div></div>
+    <button type="button" class="btn btn-sm">ابدئي التحسين</button>
+  </div>
+  <div style="height:6px;background:#f6e6ec;border-radius:9px;margin-top:10px;overflow:hidden"><i data-opt-bar style="display:block;height:100%;width:0;background:#d6457a;transition:width .3s"></i></div>
+</div>` : ''}
 <div class="stats">
   <div class="stat"><span>طلبات اليوم</span><b>${today.n}</b><small>${money(today.t)}</small></div>
   <div class="stat hi"><span>طلبات جديدة تنتظرك</span><b>${pending.n}</b><a href="/admin/orders?status=new">عرضها ←</a></div>
@@ -144,7 +151,7 @@ ${shipCard({ o, offices, suggested, links, ownerSet })}
 <section class="card">
   <h2>القطع</h2>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>القطعة</th><th>التفاصيل</th><th>السعر</th><th>الكمية</th><th>المجموع</th></tr></thead><tbody>
-  ${items.map(i => `<tr><td><img class="thumb" src="${h(i.image || '/images/hero-box.jpg')}" alt=""></td><td>${h(i.name)}</td>
+  ${items.map(i => `<tr><td><img class="thumb" src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""></td><td>${h(i.name)}</td>
     <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.pack === 'without' ? '<br>بدون باكج' : i.pack === 'with' ? '<br>📦 مع الباكج' : i.gift ? '<br>🎁 تغليف هدية' : ''}${i.gift_msg ? `<br>💌 كرت${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: <i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
     <td>${money(i.price)}</td><td>${i.qty}</td><td><b>${money(i.price * i.qty + (i.card_fee || 0))}</b></td></tr>`).join('')}
   </tbody></table></div>
@@ -181,7 +188,7 @@ function products({ products, q }) {
 </div>
 <section class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>المنتج</th><th>التصنيف</th><th>السعر</th><th>الربح</th><th>الكمية</th><th>مبيع</th><th>الحالة</th><th></th></tr></thead><tbody>
 ${products.map(p => `<tr>
-  <td><img class="thumb" src="${h(parseImages(p)[0] || '/images/hero-box.jpg')}" alt=""></td>
+  <td><img class="thumb" src="${h(thumb(parseImages(p)[0]) || '/images/hero-box.jpg')}" alt=""></td>
   <td><a href="/admin/products/${p.id}"><b>${h(p.name)}</b></a>${p.pinned ? ' 📌' : ''}${p.badge ? `<br><small class="tag">${h(p.badge)}</small>` : ''}</td>
   <td>${h(p.cat || '—')}</td><td>${money(p.price)}${p.old_price ? `<br><s class="muted">${money(p.old_price)}</s>` : ''}${p.price_nopack ? `<br><small class="muted">بدون باكج: ${money(p.price_nopack)}</small>` : ''}</td>
   <td>${p.cost ? `<b class="pos">${money(p.price - p.cost)}</b>` : '<small class="muted">حطي التكلفة</small>'}</td>

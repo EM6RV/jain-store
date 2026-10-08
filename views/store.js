@@ -1,5 +1,5 @@
 // صفحات المتجر (الواجهة)
-const { h, money, parseImages, packItems, list, STATUSES, fmtDate, waLink } = require('../lib/util');
+const { thumb, h, money, parseImages, packItems, list, STATUSES, fmtDate, waLink } = require('../lib/util');
 const { icon } = require('./layout');
 
 const img0 = (p) => parseImages(p)[0] || '/images/hero-box.jpg';
@@ -15,8 +15,8 @@ function productCard(p) {
   const off = p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
   return `<article class="card reveal">
   <a href="/p/${encodeURIComponent(p.slug)}" class="card-media">
-    <img src="${h(imgs[0] || '/images/hero-box.jpg')}" alt="${h(p.name)}" loading="lazy" width="400" height="500">
-    ${imgs[1] ? `<img class="alt" src="${h(imgs[1])}" alt="" loading="lazy" width="400" height="500">` : ''}
+    <img src="${h(thumb(imgs[0]) || '/images/hero-box.jpg')}" alt="${h(p.name)}" loading="lazy" width="400" height="500">
+    ${imgs[1] ? `<img class="alt" src="${h(thumb(imgs[1]))}" alt="" loading="lazy" width="400" height="500">` : ''}
     ${out ? '<span class="badge badge-muted">نفدت الكمية</span>' : p.badge ? `<span class="badge">${h(p.badge)}</span>` : ''}
     ${off && !out ? `<span class="badge badge-off">-${off}%</span>` : ''}
   </a>
@@ -67,7 +67,7 @@ function home({ s, cats, pinned, best, spotlight, photos, reviews }) {
   <div class="container">
     <div class="cats-row">
       ${cats.map(c => `<a class="cat-bubble reveal" href="/shop?cat=${h(c.slug)}">
-        <span class="ring"><img src="${h(c.image || '/images/hero-box.jpg')}" alt="" loading="lazy" width="120" height="120"></span>
+        <span class="ring"><img src="${h(thumb(c.image) || '/images/hero-box.jpg')}" alt="" loading="lazy" width="120" height="120"></span>
         <span>${h(c.name)}</span></a>`).join('')}
     </div>
   </div>
@@ -78,7 +78,7 @@ ${pinned.length ? `<section class="section">
     ${sectionHead('📌 مثبّت', 'عروض لا تفوتك', '/shop?sort=offers')}
     <div class="pinned-grid">
       ${pinned.map(p => `<a class="pinned reveal" href="/p/${encodeURIComponent(p.slug)}">
-        <img src="${h(img0(p))}" alt="${h(p.name)}" loading="lazy" width="400" height="500">
+        <img src="${h(thumb(img0(p)))}" alt="${h(p.name)}" loading="lazy" width="400" height="500">
         <span class="pin-tag">Pinned</span>
         <span class="pin-price">بس بـ ${h(String(p.price))} د 💕</span>
         <span class="pin-name">${h(p.name)}</span>
@@ -91,7 +91,7 @@ ${spotlight ? `<section class="spotlight">
   <div class="container spot-grid">
     <div class="spot-frame reveal">
       <div class="spot-light"></div>
-      <div class="octagon"><img src="${h(img0(spotlight))}" alt="${h(spotlight.name)}" loading="lazy" width="600" height="600"></div>
+      <div class="octagon"><img src="${h(thumb(img0(spotlight)))}" alt="${h(spotlight.name)}" loading="lazy" width="600" height="600"></div>
     </div>
     <div class="spot-text reveal">
       <span class="kicker gold">✦ ${h(s.spotlight_title)}</span>
@@ -135,7 +135,7 @@ ${photos.length ? `<section class="section">
   <div class="container">
     ${sectionHead('📸 تصوير زبائن', 'من عندكم لعندنا', '')}
     <div class="photo-grid">
-      ${photos.map(p => `<figure class="reveal" data-lightbox="${h(p.image)}"><img src="${h(p.image)}" alt="${h(p.caption || 'صورة من زبونة')}" loading="lazy"></figure>`).join('')}
+      ${photos.map(p => `<figure class="reveal" data-lightbox="${h(p.image)}"><img src="${h(thumb(p.image))}" alt="${h(p.caption || 'صورة من زبونة')}" loading="lazy"></figure>`).join('')}
     </div>
   </div>
 </section>` : ''}
@@ -145,7 +145,7 @@ ${reviews.length ? `<section class="section reviews-section" id="reviews">
     ${sectionHead('💬 زبوناتي الحلوين', 'شن قالوا علينا', '')}
     <div class="reviews-track">
       ${reviews.map(r => `<figure class="review reveal">
-        ${r.image ? `<img src="${h(r.image)}" alt="لقطة رأي زبونة" loading="lazy">` : ''}
+        ${r.image ? `<img src="${h(thumb(r.image))}" alt="لقطة رأي زبونة" loading="lazy">` : ''}
         <div class="bubble"><p>${h(r.text)}</p></div>
         <figcaption><span class="stars">${stars(r.rating)}</span><b>${h(r.name)}</b>${r.city ? ` · ${h(r.city)}` : ''}</figcaption>
       </figure>`).join('')}
@@ -207,7 +207,7 @@ function product({ p, cat, related, s, url }) {
           <span class="zoom-hint">🔍 اضغطي للتكبير</span>
         </div>
         ${imgs.length > 1 || p.video ? `<div class="thumbs">
-          ${imgs.map((src, i) => `<button type="button" class="thumb ${i === 0 ? 'on' : ''}" data-src="${h(src)}"><img src="${h(src)}" alt="" loading="lazy"></button>`).join('')}
+          ${imgs.map((src, i) => `<button type="button" class="thumb ${i === 0 ? 'on' : ''}" data-src="${h(src)}"><img src="${h(thumb(src))}" alt="" loading="lazy"></button>`).join('')}
           ${p.video ? `<button type="button" class="thumb thumb-video" data-video="${h(p.video)}">▶</button>` : ''}
         </div>` : ''}
       </div>
@@ -301,7 +301,7 @@ function thanks({ order, items, s, wa }) {
       <h1>شكراً ${h(String(order.name || '').split(' ')[0])}! وصلنا طلبك</h1>
       <p>رقم طلبك: <b class="code" dir="ltr">${h(order.code)}</b> — احتفظي به لتتبع الطلب.</p>
       <p class="muted">بنتواصل معك قريباً على ${h(order.phone)} لتأكيد الطلب.</p>
-      <ul class="thanks-items">${items.map(i => `<li><img src="${h(i.image || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}${i.gift ? ' 🎁' : ''}</span><b>${money(i.price * i.qty)}</b></li>`).join('')}</ul>
+      <ul class="thanks-items">${items.map(i => `<li><img src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}${i.gift ? ' 🎁' : ''}</span><b>${money(i.price * i.qty)}</b></li>`).join('')}</ul>
       <div class="row-between total"><span>الإجمالي (مع التوصيل)</span><strong>${money(order.total)}</strong></div>
       ${wa ? `<a class="btn btn-wa btn-lg btn-block" href="${h(wa)}" target="_blank" rel="noopener">${icon.wa} أرسلي الطلب على واتساب لتأكيد أسرع</a>` : ''}
       <a class="btn btn-ghost btn-block" href="/">الرجوع للمتجر</a>
@@ -328,7 +328,7 @@ function track({ order, items, error, q }) {
       <div class="row-between"><h2 dir="ltr">${h(order.code)}</h2><span class="status" style="--c:${STATUSES[order.status]?.color}">${STATUSES[order.status]?.label}</span></div>
       <p class="muted">${fmtDate(order.created_at)} · ${h(order.city)}</p>
       ${order.status === 'cancelled' ? '<p class="form-error">تم إلغاء هذا الطلب. تواصلي معنا لأي استفسار.</p>' : `<ol class="timeline">${steps.map((st, i) => `<li class="${i <= idx ? 'done' : ''}">${STATUSES[st].label}</li>`).join('')}</ol>`}
-      <ul class="thanks-items">${items.map(i => `<li><img src="${h(i.image || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></li>`).join('')}</ul>
+      <ul class="thanks-items">${items.map(i => `<li><img src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></li>`).join('')}</ul>
       <div class="row-between total"><span>الإجمالي</span><strong>${money(order.total)}</strong></div>
     </div>` : ''}
   </div>

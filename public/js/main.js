@@ -8,6 +8,8 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const money = (n) => { const v = Number(n || 0); return (Number.isInteger(v) ? v : v.toFixed(2)) + ' د.ل'; };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // الصورة المصغّرة للسلة والقوائم
+  const sm = (u) => (u && /^\/media\/\d+/.test(u) && !u.includes('?')) ? u + '?t=1' : (u || '');
   const GIFT = () => Number(window.GIFT_PRICE || 0);
   // السعر الأساسي = مع الباكج. إذا المنتج له سعر بدون باكج والزبونة ألغت الباكج، ننزل للسعر الأقل
   const unit = (i) => (i.p.price_nopack && !i.gift ? i.p.price_nopack : i.p.price);
@@ -82,7 +84,7 @@
       $('[data-mini-total]').textContent = money(0); return;
     }
     box.innerHTML = items.map((i, idx) => `<div class="mini-item">
-      <img src="${esc(i.p.image)}" alt="">
+      <img src="${esc(sm(i.p.image))}" alt="">
       <div><b>${esc(i.p.name)}</b><small>${details(i)}${!i.p.price_nopack && i.gift ? ' 🎁' : ''}${i.card ? ' · 💌 كرت' : ''}</small><div class="price">${i.qty} × ${money(unit(i))}</div></div>
       <button class="remove-btn" data-remove-idx="${idx}" aria-label="حذف">✕</button></div>`).join('');
     const total = items.reduce((a, i) => a + lineTotal(i), 0);
@@ -205,7 +207,7 @@
     }
     $('#checkout').hidden = false;
     list.innerHTML = current.map((i, idx) => `<div class="cart-line">
-      <a href="/p/${encodeURIComponent(i.p.slug)}"><img src="${esc(i.p.image)}" alt=""></a>
+      <a href="/p/${encodeURIComponent(i.p.slug)}"><img src="${esc(sm(i.p.image))}" alt=""></a>
       <div><b>${esc(i.p.name)}</b><small>${details(i)}</small>
         <label class="check gift-note"><input type="checkbox" data-gift="${idx}" ${i.gift ? 'checked' : ''}> ${i.p.price_nopack ? `📦 مع الباكج (+${money(i.p.price - i.p.price_nopack)})` : `🎁 تغليف هدية${GIFT() ? ' (+' + money(GIFT()) + ')' : ''}`}</label>
         ${i.card ? `<label class="check gift-note"><input type="checkbox" data-card="${idx}" checked> 💌 كرت برسالة (+${money(CARD())})</label><small>"${esc(i.gift_msg)}"</small>` : ''}

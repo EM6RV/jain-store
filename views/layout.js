@@ -108,7 +108,7 @@ ${body}
 ${s.whatsapp ? `<a class="wa-float" href="${h(waLink(s.whatsapp, 'مرحبا JAIN 💕'))}" target="_blank" rel="noopener" aria-label="تواصلي معنا على واتساب">${icon.wa}</a>` : ''}
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <script>window.JAIN = { wa: ${JSON.stringify(s.whatsapp || '')} }; window.GIFT_PRICE = ${Number(s.gift_wrap_price) || 0}; window.CARD_PRICE = ${Number(s.card_price) || 0};</script>
-<script src="/js/main.js?v=5" defer></script>
+<script src="/js/main.js?v=6" defer></script>
 </body>
 </html>`;
 }

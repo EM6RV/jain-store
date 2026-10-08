@@ -3,7 +3,7 @@
 // ===============================================
 const crypto = require('node:crypto');
 const { db, getSettings, saveSettings, DEFAULT_SETTINGS } = require('../lib/db');
-const { upload, uploadMany } = require('../lib/uploads');
+const { upload, uploadMany, optimize } = require('../lib/uploads');
 const { slugify, parseImages, packItems, STATUSES } = require('../lib/util');
 const A = require('../views/admin');
 const N = require('../lib/notify');
@@ -96,7 +96,22 @@ module.exports = function (router) {
       WHERE o.status != 'cancelled' GROUP BY oi.product_id, oi.name ORDER BY q DESC LIMIT 5`);
     const recent = await db.all('SELECT * FROM orders ORDER BY id DESC LIMIT 6');
     const low = await db.all('SELECT id, name, stock FROM products WHERE visible = 1 AND stock <= 3 ORDER BY stock LIMIT 6');
-    await render(req, res, 'الرئيسية', 'dash', A.dashboard({ today, pending, sales, delivered, days, top, recent, low }));
+    const imgPending = (await db.get(PENDING_SQL.replace('SELECT id, size', 'SELECT COUNT(*) AS n'))).n;
+    await render(req, res, 'الرئيسية', 'dash', A.dashboard({ today, pending, sales, delivered, days, top, recent, low, imgPending }));
+  });
+
+  // ---------- تحسين الصور القديمة ----------
+  // الصور اللي ما عندهاش نسخة مصغّرة (اترفعت قبل التحديث)
+  const PENDING_SQL = `SELECT id, size FROM media WHERE thumb IS NULL AND type LIKE 'image/%' AND type != 'image/gif'`;
+  router.get('/admin/media/pending', auth, async (req, res) => {
+    res.json(await db.all(PENDING_SQL + ' ORDER BY id'));
+  });
+  router.post('/admin/media/:id/optimize', auth, async (req, res) => {
+    try {
+      const full = req.files.find(f => f.field === 'full'), small = req.files.find(f => f.field === 'thumb');
+      await optimize(Number(req.params.id), full, small);
+      res.json({ ok: true });
+    } catch (e) { res.json({ ok: false, error: e.message }, 400); }
   });
 
   // ---------- المنتجات ----------

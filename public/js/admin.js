@@ -29,11 +29,34 @@
   });
 
   // ---------- تصغير الصور قبل الرفع ----------
-  // الصور تُحفظ في قاعدة البيانات، فنصغّرها هنا (أقصى عرض 1600px، جودة 82%) لتبقى خفيفة وسريعة
-  const MAX_SIDE = 1600, QUALITY = 0.82;
+  // الصور تُحفظ في قاعدة البيانات، فنصغّرها هنا لتبقى خفيفة وسريعة:
+  // نسخة كبيرة (أقصى 1400px) لصفحة المنتج + نسخة مصغّرة (560px) للبطاقات والقوائم
+  const MAX_SIDE = 1400, QUALITY = 0.8, THUMB_SIDE = 560, THUMB_Q = 0.72;
   const pending = new Set();
   function loadImage(file) {
     return new Promise((ok, bad) => { const img = new Image(); img.onload = () => ok(img); img.onerror = bad; img.src = URL.createObjectURL(file); });
+  }
+  // يرسم الصورة بمقاس معيّن ويرجعها webp (أو jpeg لو المتصفح ما يدعمش webp)
+  async function encode(img, side, q, alpha) {
+    const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext('2d');
+    if (!alpha) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    let blob = await new Promise(r => c.toBlob(r, 'image/webp', q));
+    if (!blob || blob.type !== 'image/webp') {
+      if (alpha) return null; // ما نخسروش الشفافية
+      blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+    }
+    return blob;
+  }
+  const ext = (b) => b.type === 'image/webp' ? '.webp' : b.type === 'image/png' ? '.png' : '.jpg';
+  async function makeThumb(file) {
+    if (!file.type.startsWith('image/') || file.type === 'image/gif') return null;
+    const img = await loadImage(file);
+    const blob = await encode(img, THUMB_SIDE, THUMB_Q, file.type === 'image/png');
+    return blob ? new File([blob], '__thumb__' + file.name.replace(/\.\w+$/, '') + ext(blob), { type: blob.type }) : null;
   }
   async function shrink(file, keepPng) {
     if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
@@ -49,10 +72,8 @@
       const blob = await new Promise(r => c.toBlob(r, 'image/png'));
       return new File([blob], file.name.replace(/\.\w+$/, '') + '.png', { type: 'image/png' });
     }
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', QUALITY));
-    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+    const blob = await encode(img, MAX_SIDE, QUALITY, false);
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + ext(blob), { type: blob.type }) : file;
   }
   function label(inp, text) {
     const lbl = inp.closest('.file-btn, .drop'); if (!lbl) return;
@@ -67,7 +88,12 @@
         label(inp, '⏳ جاري تجهيز الصور...');
         try {
           files = await Promise.all(files.map(f => shrink(f, inp.name === 'logo_image')));
-          const dt = new DataTransfer(); files.forEach(f => dt.items.add(f)); inp.files = dt.files;
+          const dt = new DataTransfer();
+          for (const f of files) {
+            dt.items.add(f);
+            if (inp.name !== 'logo_image') { const t = await makeThumb(f).catch(() => null); if (t) dt.items.add(t); }
+          }
+          inp.files = dt.files;
         } catch (e) { /* إذا فشل التصغير نرفع الأصل */ }
       } else if (files[0].size > 8 * 1024 * 1024) {
         alert('الفيديو أكبر من 8 ميغا — اختاري مقطعاً أقصر أو اضغطيه أولاً');
@@ -161,4 +187,45 @@
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(input.value); input.value = ''; } });
     sync();
   });
+
+  // ---------- تحسين الصور القديمة (مرة وحدة) ----------
+  // يصنع نسخة مصغّرة لكل صورة قديمة، ويخفف الصورة الكبيرة لو كانت ثقيلة — كله من المتصفح بدون أي خدمة خارجية
+  const optBox = document.querySelector('[data-optimize]');
+  if (optBox) {
+    const btn = optBox.querySelector('button'), msg = optBox.querySelector('[data-opt-msg]'), bar = optBox.querySelector('[data-opt-bar]');
+    let running = false;
+    async function run() {
+      if (running) return; running = true; btn.disabled = true;
+      try {
+        const list = await (await fetch('/admin/media/pending', { credentials: 'same-origin' })).json();
+        let done = 0, saved = 0;
+        for (const m of list) {
+          msg.textContent = `جاري تحسين الصور… ${done} / ${list.length}`;
+          bar.style.width = Math.round(done / list.length * 100) + '%';
+          try {
+            const blob = await (await fetch('/media/' + m.id + '.img', { cache: 'no-store' })).blob();
+            const file = new File([blob], 'img', { type: blob.type });
+            const img = await loadImage(file);
+            const alpha = blob.type === 'image/png';
+            const small = await encode(img, THUMB_SIDE, THUMB_Q, alpha);
+            if (!small) { done++; continue; }
+            const fd = new FormData();
+            fd.append('thumb', new File([small], 'thumb' + ext(small), { type: small.type }));
+            if (blob.size > 250 * 1024 || Math.max(img.naturalWidth, img.naturalHeight) > MAX_SIDE) {
+              const big = await encode(img, MAX_SIDE, QUALITY, alpha);
+              if (big && big.size < blob.size) { fd.append('full', new File([big], 'full' + ext(big), { type: big.type })); saved += blob.size - big.size; }
+            }
+            await fetch('/admin/media/' + m.id + '/optimize', { method: 'POST', body: fd, credentials: 'same-origin' });
+          } catch (e) { /* نكمّلو الباقي */ }
+          done++;
+        }
+        bar.style.width = '100%';
+        msg.textContent = list.length ? `✓ تم تحسين ${done} صورة — وفّرنا حوالي ${(saved / 1048576).toFixed(1)} ميغا من الصور الكبيرة` : '✓ كل الصور محسّنة';
+        if (list.length) setTimeout(() => optBox.remove(), 6000);
+      } catch (e) { msg.textContent = 'صار خطأ، اضغطي الزر مرة ثانية'; btn.disabled = false; }
+      running = false;
+    }
+    btn.addEventListener('click', run);
+    if (optBox.dataset.optimize === 'auto') run();
+  }
 })();
