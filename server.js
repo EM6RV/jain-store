@@ -22,7 +22,7 @@ const { db, init, getSettings } = require('./lib/db');
 const { layout } = require('./views/layout');
 const V = require('./views/store');
 const { money, normalizePhone, waLink, orderCode, orderToken, parseImages, list } = require('./lib/util');
-const { serveMedia } = require('./lib/uploads');
+const { serveMedia, warmThumbs } = require('./lib/uploads');
 const { sendAuto, ownerNewOrderMessage } = require('./lib/notify');
 
 const PUBLIC = path.join(__dirname, 'public');
@@ -267,6 +267,7 @@ const server = http.createServer(async (req, res) => {
 const PORT = Number(process.env.PORT) || 3000;
 init().then(() => {
   server.listen(PORT, () => {
+    warmThumbs().catch(e => console.warn('تحميل الصور المصغّرة للذاكرة فشل:', e.message));
     console.log(`\n💕 متجر JAIN يعمل الآن: http://localhost:${PORT}`);
     console.log(`🔐 لوحة التحكم:        http://localhost:${PORT}/admin`);
     if (!process.env.ADMIN_PASSWORD) console.log('⚠️  كلمة سر اللوحة الافتراضية: jain2026 — غيّرها بمتغير ADMIN_PASSWORD قبل النشر');
