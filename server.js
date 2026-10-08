@@ -122,7 +122,12 @@ router.get('/sitemap.xml', async (req, res) => {
   res.writeHead(200, { 'Content-Type': 'application/xml' });
   res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${b}${u}</loc></url>`).join('')}</urlset>`);
 });
-router.get('/healthz', (req, res) => res.json({ ok: true }));
+// هدف برنامج التنشيط: يلمس قاعدة البيانات (SELECT 1) باش Turso يقعد نشط، ويرجع 200 دايماً
+router.get('/healthz', async (req, res) => {
+  let dbOk = false;
+  try { await db.get('SELECT 1 AS ok'); dbOk = true; } catch (e) { console.error('healthz: db', e.message); }
+  res.json({ ok: true, db: dbOk });
+});
 
 // ================== API ==================
 router.get('/api/products', async (req, res) => {
