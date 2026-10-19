@@ -11,7 +11,13 @@ const icon = {
   tt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.8A4.3 4.3 0 0 1 15.5 3h-3.2v12.4a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.7a5.8 5.8 0 1 0 5 5.7V9.1a7.4 7.4 0 0 0 4.3 1.4V7.3a4.3 4.3 0 0 1-3.2-1.5z"/></svg>'
 };
 
-function layout({ s, cats = [], title, desc, body, path = '/', og = {}, base = '' }) {
+// الكروت والبوكسات الظاهرة للزبونة (للسلة وصفحة المنتج)
+const pickAddons = (all) => {
+  const f = (kind) => all.filter(a => a.kind === kind).map(a => ({ id: a.id, name: a.name, price: Number(a.price) || 0, image: a.image || '' }));
+  return { cards: f('card'), boxes: f('box') };
+};
+
+function layout({ s, cats = [], addons = [], title, desc, body, path = '/', og = {}, base = '' }) {
   const fullTitle = title ? `${title} | ${s.store_name}` : `${s.store_name} — متجر إكسسوارات | توصيل لجميع مدن ليبيا`;
   const description = desc || s.hero_subtitle;
   const ogImage = og.image ? (og.image.startsWith('http') ? og.image : base + og.image) : base + '/images/og.jpg';
@@ -40,7 +46,7 @@ function layout({ s, cats = [], title, desc, body, path = '/', og = {}, base = '
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&family=Dancing+Script:wght@600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=5">
+<link rel="stylesheet" href="/css/style.css?v=6">
 </head>
 <body>
 <div class="announce" role="note"><div class="announce-track"><span>${h(s.announcement)}</span><span aria-hidden="true">${h(s.announcement)}</span><span aria-hidden="true">${h(s.announcement)}</span></div></div>
@@ -107,8 +113,9 @@ ${body}
 
 ${s.whatsapp ? `<a class="wa-float" href="${h(waLink(s.whatsapp, 'مرحبا JAIN 💕'))}" target="_blank" rel="noopener" aria-label="تواصلي معنا على واتساب">${icon.wa}</a>` : ''}
 <div class="toast" role="status" aria-live="polite" hidden></div>
-<script>window.JAIN = { wa: ${JSON.stringify(s.whatsapp || '')} }; window.GIFT_PRICE = ${Number(s.gift_wrap_price) || 0}; window.CARD_PRICE = ${Number(s.card_price) || 0};</script>
-<script src="/js/main.js?v=6" defer></script>
+<script>window.JAIN = { wa: ${JSON.stringify(s.whatsapp || '')} }; window.GIFT_PRICE = ${Number(s.gift_wrap_price) || 0}; window.CARD_PRICE = ${Number(s.card_price) || 0};
+window.ADDONS = ${JSON.stringify(pickAddons(addons)).replace(/</g, '\\u003c')};</script>
+<script src="/js/main.js?v=7" defer></script>
 </body>
 </html>`;
 }

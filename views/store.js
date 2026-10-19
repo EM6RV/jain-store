@@ -189,8 +189,16 @@ function shop({ products, cats, colors, q }) {
 </section>`;
 }
 
+// بطاقة اختيار كرت أو بوكس (صورة + اسم + سعر)
+function addonOpt(name, a, checked) {
+  const price = Number(a.price) > 0 ? '+' + money(a.price) : 'مجاناً';
+  return `<label class="addon-opt ${checked ? 'on' : ''}"><input type="radio" name="${name}" value="${a.id}" ${checked ? 'checked' : ''}>
+    <span class="addon-img">${a.image ? `<img src="${h(thumb(a.image))}" alt="" loading="lazy">` : '🎀'}</span><b>${h(a.name)}</b><em>${price}</em></label>`;
+}
+
 // ---------------- صفحة المنتج ----------------
-function product({ p, cat, related, s, url }) {
+function product({ p, cat, related, s, url, addons = [] }) {
+  const cards = addons.filter(a => a.kind === 'card'), boxes = addons.filter(a => a.kind === 'box');
   const imgs = parseImages(p); if (!imgs.length) imgs.push('/images/hero-box.jpg');
   const colors = list(p.colors); const sizes = list(p.sizes);
   const out = p.stock <= 0;
@@ -230,9 +238,18 @@ function product({ p, cat, related, s, url }) {
             </fieldset>`
             : `<label class="check"><input type="checkbox" name="gift" value="1" checked> 🎁 تغليف هدية ${Number(s.gift_wrap_price) > 0 ? `(+${money(s.gift_wrap_price)})` : '(مجاناً)'}</label>`}
           </div>
+          ${boxes.length ? `<fieldset class="addon-box"><legend>🎁 اختاري البوكس</legend>
+            <div class="addon-grid">
+              <label class="addon-opt on"><input type="radio" name="box_id" value="" checked><span class="addon-none">بدون<br>بوكس</span><b>بدون بوكس إضافي</b><em>—</em></label>
+              ${boxes.map(b => addonOpt('box_id', b)).join('')}
+            </div>
+          </fieldset>` : ''}
           <div class="card-box">
-            <label class="check"><input type="checkbox" name="card" value="1"> 💌 أضيفي كرت برسالة ${Number(s.card_price) > 0 ? `<b>(+${money(s.card_price)})</b>` : '(مجاناً)'}</label>
-            <textarea name="gift_msg" rows="2" maxlength="200" placeholder="اكتبي رسالتك — مثلاً: كل عام وأنتِ بخير يا أحلى أخت 💕" hidden></textarea>
+            <label class="check"><input type="checkbox" name="card" value="1"> 💌 أضيفي كرت برسالة ${cards.length ? '' : Number(s.card_price) > 0 ? `<b>(+${money(s.card_price)})</b>` : '(مجاناً)'}</label>
+            <div class="card-fields" hidden>
+              ${cards.length ? `<div class="addon-grid">${cards.map((c, i) => addonOpt('card_id', c, i === 0)).join('')}</div>` : ''}
+              <textarea name="gift_msg" rows="2" maxlength="200" placeholder="اكتبي رسالتك — مثلاً: كل عام وأنتِ بخير يا أحلى أخت 💕"></textarea>
+            </div>
           </div>
           <div class="buy-actions">
             <button type="submit" class="btn btn-primary btn-lg btn-block" ${out ? 'disabled' : ''}>${out ? 'نفدت الكمية' : 'أضيفي للسلة 🛍️'}</button>
@@ -301,7 +318,7 @@ function thanks({ order, items, s, wa }) {
       <h1>شكراً ${h(String(order.name || '').split(' ')[0])}! وصلنا طلبك</h1>
       <p>رقم طلبك: <b class="code" dir="ltr">${h(order.code)}</b> — احتفظي به لتتبع الطلب.</p>
       <p class="muted">بنتواصل معك قريباً على ${h(order.phone)} لتأكيد الطلب.</p>
-      <ul class="thanks-items">${items.map(i => `<li><img src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}${i.gift ? ' 🎁' : ''}</span><b>${money(i.price * i.qty)}</b></li>`).join('')}</ul>
+      <ul class="thanks-items">${items.map(i => `<li><img src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}${i.gift ? ' 🎁' : ''}</span><b>${money(i.price * i.qty + (i.card_fee || 0) + (i.box_fee || 0))}</b></li>`).join('')}</ul>
       <div class="row-between total"><span>الإجمالي (مع التوصيل)</span><strong>${money(order.total)}</strong></div>
       ${wa ? `<a class="btn btn-wa btn-lg btn-block" href="${h(wa)}" target="_blank" rel="noopener">${icon.wa} أرسلي الطلب على واتساب لتأكيد أسرع</a>` : ''}
       <a class="btn btn-ghost btn-block" href="/">الرجوع للمتجر</a>
@@ -328,7 +345,7 @@ function track({ order, items, error, q }) {
       <div class="row-between"><h2 dir="ltr">${h(order.code)}</h2><span class="status" style="--c:${STATUSES[order.status]?.color}">${STATUSES[order.status]?.label}</span></div>
       <p class="muted">${fmtDate(order.created_at)} · ${h(order.city)}</p>
       ${order.status === 'cancelled' ? '<p class="form-error">تم إلغاء هذا الطلب. تواصلي معنا لأي استفسار.</p>' : `<ol class="timeline">${steps.map((st, i) => `<li class="${i <= idx ? 'done' : ''}">${STATUSES[st].label}</li>`).join('')}</ol>`}
-      <ul class="thanks-items">${items.map(i => `<li><img src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></li>`).join('')}</ul>
+      <ul class="thanks-items">${items.map(i => `<li><img src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""><span>${h(i.name)} × ${i.qty}</span><b>${money(i.price * i.qty + (i.card_fee || 0) + (i.box_fee || 0))}</b></li>`).join('')}</ul>
       <div class="row-between total"><span>الإجمالي</span><strong>${money(order.total)}</strong></div>
     </div>` : ''}
   </div>
