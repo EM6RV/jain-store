@@ -215,11 +215,11 @@ module.exports = function (router) {
   });
   router.post('/admin/addons', auth, async (req, res) => {
     const b = req.body;
-    if (!['card', 'box'].includes(b.kind) || !String(b.name || '').trim()) return res.redirect('/admin/addons');
+    if (!['card', 'box', 'pack'].includes(b.kind) || !String(b.name || '').trim()) return res.redirect('/admin/addons');
     try {
       const img = req.files.length ? await upload(req.files[0]) : '';
-      await db.run('INSERT INTO addons (kind, name, price, image, sort) VALUES (?,?,?,?,?)',
-        [b.kind, String(b.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), img, Date.now() % 1000000]);
+      await db.run('INSERT INTO addons (kind, name, price, image, sort, items) VALUES (?,?,?,?,?,?)',
+        [b.kind, String(b.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), img, Date.now() % 1000000, b.kind === 'pack' ? packItems(b.items).join(' + ') : '']);
       clearAddons(); flash(req, 'تمت الإضافة ✓');
     } catch (e) { flash(req, e.message, 'err'); }
     res.redirect('/admin/addons');
@@ -230,8 +230,8 @@ module.exports = function (router) {
     if (!cur) return res.redirect('/admin/addons');
     try {
       const img = req.files.length ? await upload(req.files[0]) : cur.image;
-      await db.run('UPDATE addons SET name = ?, price = ?, image = ?, sort = ?, active = ? WHERE id = ?',
-        [String(b.name || cur.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), img, Number(b.sort) || 0, b.active ? 1 : 0, id]);
+      await db.run('UPDATE addons SET name = ?, price = ?, image = ?, sort = ?, active = ?, items = ? WHERE id = ?',
+        [String(b.name || cur.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), img, Number(b.sort) || 0, b.active ? 1 : 0, cur.kind === 'pack' ? packItems(b.items).join(' + ') : '', id]);
       clearAddons(); flash(req, 'تم الحفظ ✓');
     } catch (e) { flash(req, e.message, 'err'); }
     res.redirect('/admin/addons');

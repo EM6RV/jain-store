@@ -15,12 +15,14 @@
   const unit = (i) => (i.p.price_nopack && !i.gift ? i.p.price_nopack : i.p.price);
   const extra = (i) => (!i.p.price_nopack && i.gift ? GIFT() : 0);
   // الكروت والبوكسات المعرّفة من لوحة التحكم (ولو ما في كروت نرجع لسعر الكرت الواحد القديم)
-  const ADD = window.ADDONS || { cards: [], boxes: [] };
+  const ADD = window.ADDONS || { cards: [], boxes: [], packs: [] };
   const cardOf = (i) => (i.card_id ? ADD.cards.find(c => c.id === Number(i.card_id)) : null);
   const boxOf = (i) => (i.box_id ? ADD.boxes.find(b => b.id === Number(i.box_id)) : null);
   const cardFee = (i) => (!i.card ? 0 : ADD.cards.length ? (cardOf(i) ? cardOf(i).price : 0) : Number(window.CARD_PRICE || 0));
   const boxFee = (i) => (boxOf(i) ? boxOf(i).price * i.qty : 0);
-  const lineTotal = (i) => unit(i) * i.qty + extra(i) + cardFee(i) + boxFee(i);
+  const packOf = (i) => (i.pack_id && i.gift ? (ADD.packs || []).find(k => k.id === Number(i.pack_id)) : null);
+  const packFee = (i) => (packOf(i) ? packOf(i).price * i.qty : 0);
+  const lineTotal = (i) => unit(i) * i.qty + extra(i) + cardFee(i) + boxFee(i) + packFee(i);
 
   // ---------- تخزين السلة ----------
   const KEY = 'jain_cart';
@@ -29,7 +31,7 @@
     set(items) { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { } updateBadge(); },
     add(item) {
       const items = Cart.get();
-      const key = (i) => [i.id, i.color || '', i.size || '', i.np ? (i.gift ? 'pack' : 'nopack') : '', i.card ? 'card:' + (i.card_id || '') + ':' + (i.gift_msg || '') : '', i.box_id ? 'box:' + i.box_id : ''].join('|');
+      const key = (i) => [i.id, i.color || '', i.size || '', i.np ? (i.gift ? 'pack' : 'nopack') : '', i.card ? 'card:' + (i.card_id || '') + ':' + (i.gift_msg || '') : '', i.box_id ? 'box:' + i.box_id : '', i.pack_id && i.gift ? 'pack:' + i.pack_id : ''].join('|');
       const found = items.find(i => key(i) === key(item));
       if (found) { found.qty = Math.min(20, found.qty + item.qty); found.gift = item.gift; }
       else items.push(item);
@@ -53,6 +55,7 @@
     let dirty = false;
     items.forEach(i => {
       if (i.box_id && !boxOf(i)) { i.box_id = 0; dirty = true; }
+      if (i.pack_id && !(ADD.packs || []).some(k => k.id === Number(i.pack_id))) { i.pack_id = 0; dirty = true; }
       if (i.card && ADD.cards.length && !cardOf(i)) { i.card = false; i.card_id = 0; i.gift_msg = ''; dirty = true; }
     });
     if (dirty) Cart.set(items);
@@ -97,7 +100,7 @@
     }
     box.innerHTML = items.map((i, idx) => `<div class="mini-item">
       <img src="${esc(sm(i.p.image))}" alt="">
-      <div><b>${esc(i.p.name)}</b><small>${details(i)}${!i.p.price_nopack && i.gift ? ' 🎁' : ''}${boxOf(i) ? ' · 🎁 ' + esc(boxOf(i).name) : ''}${i.card ? ' · 💌 كرت' : ''}</small><div class="price">${i.qty} × ${money(unit(i))}</div></div>
+      <div><b>${esc(i.p.name)}</b><small>${details(i)}${!i.p.price_nopack && i.gift ? ' 🎁' : ''}${packOf(i) ? ' · 📦 ' + esc(packOf(i).name) : ''}${boxOf(i) ? ' · 🎁 ' + esc(boxOf(i).name) : ''}${i.card ? ' · 💌 كرت' : ''}</small><div class="price">${i.qty} × ${money(unit(i))}</div></div>
       <button class="remove-btn" data-remove-idx="${idx}" aria-label="حذف">✕</button></div>`).join('');
     const total = items.reduce((a, i) => a + lineTotal(i), 0);
     $('[data-mini-total]').textContent = money(total);
@@ -152,6 +155,10 @@
     const cardFields = $('.card-fields', buy);
     if (cardCb && cardFields) cardCb.addEventListener('change', () => { cardFields.hidden = !cardCb.checked; if (cardCb.checked && giftMsg) giftMsg.focus(); });
     // اختيار الكرت/البوكس: تظليل الخيار المحدد
+    // الباكج الإضافي يظهر فقط لو الزبونة اختارت الباكج/التغليف
+    const packPick = $('.pack-pick', buy);
+    const syncPack = () => { if (packPick) packPick.hidden = !new FormData(buy).get('gift'); };
+    $$('input[name=gift]', buy).forEach(x => x.addEventListener('change', syncPack)); syncPack();
     $$('.addon-grid', buy).forEach(g => g.addEventListener('change', () => $$('.addon-opt', g).forEach(l => l.classList.toggle('on', $('input', l).checked))));
     buy.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -161,7 +168,7 @@
       Cart.add({
         id: p.id, qty: Math.max(1, Number(fd.get('qty')) || 1), color: fd.get('color') || '', size: fd.get('size') || '',
         gift: !!fd.get('gift'), card: !!fd.get('card'), gift_msg: fd.get('card') ? (fd.get('gift_msg') || '').trim() : '',
-        card_id: fd.get('card') ? Number(fd.get('card_id')) || 0 : 0, box_id: Number(fd.get('box_id')) || 0,
+        card_id: fd.get('card') ? Number(fd.get('card_id')) || 0 : 0, box_id: Number(fd.get('box_id')) || 0, pack_id: fd.get('gift') ? Number(fd.get('pack_id')) || 0 : 0,
         name: p.name, price: p.price, price_nopack: p.price_nopack, np: !!p.price_nopack, image: p.image, slug: p.slug
       });
       updateBadge(true); toast('انضافت للسلة 💕'); openDrawer('cart');
@@ -226,6 +233,7 @@
       <a href="/p/${encodeURIComponent(i.p.slug)}"><img src="${esc(sm(i.p.image))}" alt=""></a>
       <div><b>${esc(i.p.name)}</b><small>${details(i)}</small>
         <label class="check gift-note"><input type="checkbox" data-gift="${idx}" ${i.gift ? 'checked' : ''}> ${i.p.price_nopack ? `📦 مع الباكج (+${money(i.p.price - i.p.price_nopack)})` : `🎁 تغليف هدية${GIFT() ? ' (+' + money(GIFT()) + ')' : ''}`}</label>
+        ${packOf(i) ? `<label class="check gift-note"><input type="checkbox" data-pack="${idx}" checked> 📦 باكج ${esc(packOf(i).name)} (+${money(packFee(i))})</label>` : ''}
         ${boxOf(i) ? `<label class="check gift-note"><input type="checkbox" data-box="${idx}" checked> 🎁 بوكس ${esc(boxOf(i).name)} (+${money(boxFee(i))})</label>` : ''}
         ${i.card ? `<label class="check gift-note"><input type="checkbox" data-card="${idx}" checked> 💌 كرت${cardOf(i) ? ' ' + esc(cardOf(i).name) : ''} برسالة (+${money(cardFee(i))})</label><small>"${esc(i.gift_msg)}"</small>` : ''}
         <div class="qty"><button type="button" data-q="${idx}" data-d="-1" aria-label="أقل">−</button><input value="${i.qty}" readonly aria-label="الكمية"><button type="button" data-q="${idx}" data-d="1" aria-label="أكثر">+</button></div>
@@ -260,6 +268,8 @@
       Cart.set(items); renderCheckout();
     });
     document.addEventListener('change', (e) => {
+      const pk = e.target.closest('[data-pack]');
+      if (pk) { const items = Cart.get(); const it = items.splice(Number(pk.dataset.pack), 1)[0]; it.pack_id = 0; Cart.set(items); Cart.add(it); renderCheckout(); return; }
       const bx = e.target.closest('[data-box]');
       if (bx) { const items = Cart.get(); const it = items.splice(Number(bx.dataset.box), 1)[0]; it.box_id = 0; Cart.set(items); Cart.add(it); renderCheckout(); return; }
       const c = e.target.closest('[data-card]');
@@ -299,7 +309,7 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: form.name.value, phone: form.phone.value, city: form.city.value, address: form.address.value, notes: form.notes.value,
-            coupon: coupon.code, items: Cart.get().map(i => ({ id: i.id, qty: i.qty, color: i.color, size: i.size, gift: i.gift, card: i.card, gift_msg: i.gift_msg, card_id: i.card_id || 0, box_id: i.box_id || 0 }))
+            coupon: coupon.code, items: Cart.get().map(i => ({ id: i.id, qty: i.qty, color: i.color, size: i.size, gift: i.gift, card: i.card, gift_msg: i.gift_msg, card_id: i.card_id || 0, box_id: i.box_id || 0, pack_id: i.pack_id || 0 }))
           })
         });
         const d = await r.json();

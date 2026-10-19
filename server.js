@@ -85,7 +85,7 @@ router.get('/cart', async (req, res) => {
 });
 
 function orderWhatsApp(order, items, s, base) {
-  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.pack === 'without' ? ' (بدون باكج)' : i.pack === 'with' ? ' (مع الباكج)' : i.gift ? ' 🎁' : ''}${i.box_name ? `\n   🎁 بوكس ${i.box_name}${i.box_fee ? ` (+${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? `\n   💌 كرت${i.card_name ? ' ' + i.card_name : ''}${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: ${i.gift_msg}` : ''}`);
+  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.pack === 'without' ? ' (بدون باكج)' : i.pack === 'with' ? ' (مع الباكج)' : i.gift ? ' 🎁' : ''}${i.pack_name ? `\n   📦 باكج ${i.pack_name}${i.pack_fee ? ` (+${money(i.pack_fee)})` : ''}` : ''}${i.box_name ? `\n   🎁 بوكس ${i.box_name}${i.box_fee ? ` (+${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? `\n   💌 كرت${i.card_name ? ' ' + i.card_name : ''}${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: ${i.gift_msg}` : ''}`);
   const text = `طلب جديد من موقع JAIN 💕\nرقم الطلب: ${order.code}\nالاسم: ${order.name}\nالهاتف: ${order.phone}\nالمدينة: ${order.city}\nالعنوان: ${order.address}\n\n${lines.join('\n')}\n\nالتوصيل: ${money(order.delivery)}${order.discount ? `\nالخصم: -${money(order.discount)}` : ''}\nالإجمالي: ${money(order.total)}${order.notes ? `\nملاحظات: ${order.notes}` : ''}\n\nتتبع الطلب: ${base}/track?code=${order.code}`;
   return s.whatsapp ? waLink(s.whatsapp, text) : '';
 }
@@ -175,7 +175,7 @@ router.post('/api/orders', async (req, res) => {
   const giftPrice = Number(s.gift_wrap_price) || 0;
   const cardPrice = Number(s.card_price) || 0;
   const addons = (await getAddons()).filter(a => a.active);
-  const cards = addons.filter(a => a.kind === 'card'), boxes = addons.filter(a => a.kind === 'box');
+  const cards = addons.filter(a => a.kind === 'card'), boxes = addons.filter(a => a.kind === 'box'), packs = addons.filter(a => a.kind === 'pack');
   const items = []; const need = {};
   for (const i of raw) {
     const p = byId[Number(i.id)];
@@ -193,6 +193,9 @@ router.post('/api/orders', async (req, res) => {
     // لو في كروت معرّفة من اللوحة لازم تختار واحد منها، وإلا نستخدم سعر الكرت الواحد القديم
     const cardOpt = card && cards.length ? cards.find(c => c.id === Number(i.card_id)) : null;
     if (card && cards.length && !cardOpt) return res.json({ ok: false, error: 'الكرت المختار لم يعد متوفراً، حدّثي السلة' }, 400);
+    // الباكج الإضافي يُحسب فقط لو الزبونة اختارت الباكج/التغليف
+    const packOpt = i.pack_id && withPack ? packs.find(k => k.id === Number(i.pack_id)) : null;
+    if (i.pack_id && withPack && !packOpt) return res.json({ ok: false, error: 'الباكج المختار لم يعد متوفراً، حدّثي السلة' }, 400);
     const boxOpt = i.box_id ? boxes.find(b => b.id === Number(i.box_id)) : null;
     if (i.box_id && !boxOpt) return res.json({ ok: false, error: 'البوكس المختار لم يعد متوفراً، حدّثي السلة' }, 400);
     items.push({
@@ -201,6 +204,7 @@ router.post('/api/orders', async (req, res) => {
       color: colors.includes(i.color) ? i.color : (colors[0] || ''),
       size: sizes.includes(String(i.size)) ? String(i.size) : (sizes[0] || ''),
       gift: i.gift ? 1 : 0, gift_msg: card ? msg : '', card_fee: card ? (cardOpt ? Number(cardOpt.price) || 0 : cardPrice) : 0, card_name: cardOpt ? cardOpt.name : '',
+      pack_name: packOpt ? packOpt.name : '', pack_fee: packOpt ? (Number(packOpt.price) || 0) * qty : 0,
       box_name: boxOpt ? boxOpt.name : '', box_fee: boxOpt ? (Number(boxOpt.price) || 0) * qty : 0,
       image: parseImages(p)[0] || '', cost: Number(p.cost) || 0
     });
@@ -208,7 +212,7 @@ router.post('/api/orders', async (req, res) => {
   for (const [id, q] of Object.entries(need)) {
     if (byId[id].stock < q) return res.json({ ok: false, error: `الكمية المتوفرة من "${byId[id].name}" هي ${byId[id].stock} فقط` }, 400);
   }
-  const subtotal = items.reduce((a, i) => a + i.price * i.qty + i.extra + i.card_fee + i.box_fee, 0);
+  const subtotal = items.reduce((a, i) => a + i.price * i.qty + i.extra + i.card_fee + i.box_fee + i.pack_fee, 0);
   const cp = await findCoupon(b.coupon, subtotal);
   const discount = cp.error ? 0 : cp.discount;
   const delivery = Number(city.fee) || 0;
@@ -221,8 +225,8 @@ router.post('/api/orders', async (req, res) => {
   }];
   for (const i of items) {
     stmts.push({
-      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image, cost, pack, card_fee, card_name, box_name, box_fee) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image, i.cost, i.pack, i.card_fee, i.card_name, i.box_name, i.box_fee]
+      sql: 'INSERT INTO order_items (order_id, product_id, name, price, qty, color, size, gift, gift_msg, image, cost, pack, card_fee, card_name, box_name, box_fee, pack_name, pack_fee) VALUES ((SELECT id FROM orders WHERE code = ?),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [code, i.product_id, i.name, i.price, i.qty, i.color, i.size, i.gift, i.gift_msg, i.image, i.cost, i.pack, i.card_fee, i.card_name, i.box_name, i.box_fee, i.pack_name, i.pack_fee]
     });
   }
   for (const [id, q] of Object.entries(need)) stmts.push({ sql: 'UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ? WHERE id = ?', args: [q, q, Number(id)] });
