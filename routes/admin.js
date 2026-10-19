@@ -2,7 +2,7 @@
 // مسارات لوحة التحكم /admin
 // ===============================================
 const crypto = require('node:crypto');
-const { db, getSettings, saveSettings, DEFAULT_SETTINGS } = require('../lib/db');
+const { db, getSettings, saveSettings, clearAddons, DEFAULT_SETTINGS } = require('../lib/db');
 const { upload, uploadMany, optimize } = require('../lib/uploads');
 const { slugify, parseImages, packItems, STATUSES } = require('../lib/util');
 const A = require('../views/admin');
@@ -206,6 +206,39 @@ module.exports = function (router) {
     const id = Number(req.params.id);
     await db.batch([{ sql: 'UPDATE products SET category_id = NULL WHERE category_id = ?', args: [id] }, { sql: 'DELETE FROM categories WHERE id = ?', args: [id] }]);
     flash(req, 'تم حذف التصنيف'); res.redirect('/admin/categories');
+  });
+
+  // ---------- الكروت والبوكسات ----------
+  router.get('/admin/addons', auth, async (req, res) => {
+    const items = await db.all('SELECT * FROM addons ORDER BY sort, id');
+    await render(req, res, 'الكروت والبوكسات', 'addons', A.addons({ items }));
+  });
+  router.post('/admin/addons', auth, async (req, res) => {
+    const b = req.body;
+    if (!['card', 'box'].includes(b.kind) || !String(b.name || '').trim()) return res.redirect('/admin/addons');
+    try {
+      const img = req.files.length ? await upload(req.files[0]) : '';
+      await db.run('INSERT INTO addons (kind, name, price, image, sort) VALUES (?,?,?,?,?)',
+        [b.kind, String(b.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), img, Date.now() % 1000000]);
+      clearAddons(); flash(req, 'تمت الإضافة ✓');
+    } catch (e) { flash(req, e.message, 'err'); }
+    res.redirect('/admin/addons');
+  });
+  router.post('/admin/addons/:id', auth, async (req, res) => {
+    const b = req.body; const id = Number(req.params.id);
+    const cur = await db.get('SELECT * FROM addons WHERE id = ?', [id]);
+    if (!cur) return res.redirect('/admin/addons');
+    try {
+      const img = req.files.length ? await upload(req.files[0]) : cur.image;
+      await db.run('UPDATE addons SET name = ?, price = ?, image = ?, sort = ?, active = ? WHERE id = ?',
+        [String(b.name || cur.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), img, Number(b.sort) || 0, b.active ? 1 : 0, id]);
+      clearAddons(); flash(req, 'تم الحفظ ✓');
+    } catch (e) { flash(req, e.message, 'err'); }
+    res.redirect('/admin/addons');
+  });
+  router.post('/admin/addons/:id/delete', auth, async (req, res) => {
+    await db.run('DELETE FROM addons WHERE id = ?', [Number(req.params.id)]);
+    clearAddons(); flash(req, 'تم الحذف'); res.redirect('/admin/addons');
   });
 
   // ---------- الطلبات ----------

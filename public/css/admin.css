@@ -257,3 +257,4 @@ code { background: var(--soft); padding: 1px 6px; border-radius: 6px; font-size:
 .pack-quick button { border: 1px solid #e7c6d9; background: #fff; color: #9b3d74; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
 .pack-quick button:hover { background: #fdeef6; }
 .pack-quick button[hidden] { display: none; }
+.cat-item.off { opacity: .55; }
