@@ -189,6 +189,13 @@ function shop({ products, cats, colors, q }) {
 </section>`;
 }
 
+// صور القطع اللي في الباقة: الصورة الأولى كبيرة والباقي مصغّرات (تكبير بالضغط)
+const packImgs = (k) => {
+  let imgs = []; try { imgs = JSON.parse(k.images || '[]'); } catch { }
+  if (!imgs.length && k.image) imgs = [k.image];
+  if (!imgs.length) return '';
+  return `<span class="pack-imgs"><span class="addon-img" data-lightbox="${h(imgs[0])}"><img src="${h(thumb(imgs[0]))}" alt="" loading="lazy"></span>${imgs.length > 1 ? `<span class="pack-thumbs">${imgs.slice(1, 5).map(u => `<img src="${h(thumb(u))}" alt="" loading="lazy" data-lightbox="${h(u)}">`).join('')}</span>` : ''}</span>`;
+};
 const packChips = (items) => items.length ? `<small class="pack-items">${items.map(x => `<i>${h(x)}</i>`).join('')}</small>` : '';
 
 // بطاقة اختيار كرت أو بوكس (صورة + اسم + سعر)
@@ -241,10 +248,10 @@ function product({ p, cat, related, s, url, addons = [] }) {
             </fieldset>`
             : `<label class="check"><input type="checkbox" name="gift" value="1" checked> 🎁 تغليف هدية ${Number(s.gift_wrap_price) > 0 ? `(+${money(s.gift_wrap_price)})` : '(مجاناً)'}</label>`}
           </div>
-          ${packs.length ? `<fieldset class="addon-box pack-pick"><legend>📦 اختاري الباكج</legend>
+          ${packs.length ? `<fieldset class="addon-box pack-pick"><legend>📦 اختاري الباقة</legend>
             <div class="addon-grid addon-grid-wide">
-              <label class="addon-opt on"><input type="radio" name="pack_id" value="" checked><b>الباكج الاعتيادي</b>${packChips(defPack)}<em>مشمول</em></label>
-              ${packs.map(k => `<label class="addon-opt"><input type="radio" name="pack_id" value="${k.id}">${k.image ? `<span class="addon-img"><img src="${h(thumb(k.image))}" alt="" loading="lazy"></span>` : ''}<b>${h(k.name)}</b>${packChips(packItems(k.items))}<em>${Number(k.price) > 0 ? '+' + money(k.price) : 'مجاناً'}</em></label>`).join('')}
+              <label class="addon-opt on"><input type="radio" name="pack_id" value="" checked><b>الباقة الاعتيادية</b>${packChips(defPack)}<em>مشمول</em></label>
+              ${packs.map(k => `<label class="addon-opt"><input type="radio" name="pack_id" value="${k.id}">${packImgs(k)}<b>${h(k.name)}</b>${packChips(packItems(k.items))}<em>${Number(k.price) > 0 ? '+' + money(k.price) : 'مجاناً'}</em></label>`).join('')}
             </div>
           </fieldset>` : ''}
           ${boxes.length ? `<fieldset class="addon-box"><legend>🎁 اختاري البوكس</legend>

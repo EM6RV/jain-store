@@ -233,7 +233,7 @@
       <a href="/p/${encodeURIComponent(i.p.slug)}"><img src="${esc(sm(i.p.image))}" alt=""></a>
       <div><b>${esc(i.p.name)}</b><small>${details(i)}</small>
         <label class="check gift-note"><input type="checkbox" data-gift="${idx}" ${i.gift ? 'checked' : ''}> ${i.p.price_nopack ? `📦 مع الباكج (+${money(i.p.price - i.p.price_nopack)})` : `🎁 تغليف هدية${GIFT() ? ' (+' + money(GIFT()) + ')' : ''}`}</label>
-        ${packOf(i) ? `<label class="check gift-note"><input type="checkbox" data-pack="${idx}" checked> 📦 باكج ${esc(packOf(i).name)} (+${money(packFee(i))})</label>` : ''}
+        ${packOf(i) ? `<label class="check gift-note"><input type="checkbox" data-pack="${idx}" checked> 📦 باقة ${esc(packOf(i).name)} (+${money(packFee(i))})</label>` : ''}
         ${boxOf(i) ? `<label class="check gift-note"><input type="checkbox" data-box="${idx}" checked> 🎁 بوكس ${esc(boxOf(i).name)} (+${money(boxFee(i))})</label>` : ''}
         ${i.card ? `<label class="check gift-note"><input type="checkbox" data-card="${idx}" checked> 💌 كرت${cardOf(i) ? ' ' + esc(cardOf(i).name) : ''} برسالة (+${money(cardFee(i))})</label><small>"${esc(i.gift_msg)}"</small>` : ''}
         <div class="qty"><button type="button" data-q="${idx}" data-d="-1" aria-label="أقل">−</button><input value="${i.qty}" readonly aria-label="الكمية"><button type="button" data-q="${idx}" data-d="1" aria-label="أكثر">+</button></div>

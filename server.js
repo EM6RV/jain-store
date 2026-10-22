@@ -85,7 +85,7 @@ router.get('/cart', async (req, res) => {
 });
 
 function orderWhatsApp(order, items, s, base) {
-  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.pack === 'without' ? ' (بدون باكج)' : i.pack === 'with' ? ' (مع الباكج)' : i.gift ? ' 🎁' : ''}${i.pack_name ? `\n   📦 باكج ${i.pack_name}${i.pack_fee ? ` (+${money(i.pack_fee)})` : ''}` : ''}${i.box_name ? `\n   🎁 بوكس ${i.box_name}${i.box_fee ? ` (+${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? `\n   💌 كرت${i.card_name ? ' ' + i.card_name : ''}${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: ${i.gift_msg}` : ''}`);
+  const lines = items.map(i => `• ${i.name}${i.color ? ' - ' + i.color : ''}${i.size ? ' - مقاس ' + i.size : ''} × ${i.qty} = ${money(i.price * i.qty)}${i.pack === 'without' ? ' (بدون باكج)' : i.pack === 'with' ? ' (مع الباكج)' : i.gift ? ' 🎁' : ''}${i.pack_name ? `\n   📦 باقة ${i.pack_name}${i.pack_fee ? ` (+${money(i.pack_fee)})` : ''}` : ''}${i.box_name ? `\n   🎁 بوكس ${i.box_name}${i.box_fee ? ` (+${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? `\n   💌 كرت${i.card_name ? ' ' + i.card_name : ''}${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: ${i.gift_msg}` : ''}`);
   const text = `طلب جديد من موقع JAIN 💕\nرقم الطلب: ${order.code}\nالاسم: ${order.name}\nالهاتف: ${order.phone}\nالمدينة: ${order.city}\nالعنوان: ${order.address}\n\n${lines.join('\n')}\n\nالتوصيل: ${money(order.delivery)}${order.discount ? `\nالخصم: -${money(order.discount)}` : ''}\nالإجمالي: ${money(order.total)}${order.notes ? `\nملاحظات: ${order.notes}` : ''}\n\nتتبع الطلب: ${base}/track?code=${order.code}`;
   return s.whatsapp ? waLink(s.whatsapp, text) : '';
 }
@@ -195,7 +195,7 @@ router.post('/api/orders', async (req, res) => {
     if (card && cards.length && !cardOpt) return res.json({ ok: false, error: 'الكرت المختار لم يعد متوفراً، حدّثي السلة' }, 400);
     // الباكج الإضافي يُحسب فقط لو الزبونة اختارت الباكج/التغليف
     const packOpt = i.pack_id && withPack ? packs.find(k => k.id === Number(i.pack_id)) : null;
-    if (i.pack_id && withPack && !packOpt) return res.json({ ok: false, error: 'الباكج المختار لم يعد متوفراً، حدّثي السلة' }, 400);
+    if (i.pack_id && withPack && !packOpt) return res.json({ ok: false, error: 'الباقة المختارة لم تعد متوفرة، حدّثي السلة' }, 400);
     const boxOpt = i.box_id ? boxes.find(b => b.id === Number(i.box_id)) : null;
     if (i.box_id && !boxOpt) return res.json({ ok: false, error: 'البوكس المختار لم يعد متوفراً، حدّثي السلة' }, 400);
     items.push({

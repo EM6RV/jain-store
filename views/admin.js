@@ -16,7 +16,7 @@ function packEditor(name, value, placeholder) {
 
 const NAV = [
   ['dash', '/admin', '📊', 'الرئيسية'], ['orders', '/admin/orders', '🧾', 'الطلبات'], ['profits', '/admin/profits', '💰', 'الأرباح'], ['products', '/admin/products', '💍', 'المنتجات'],
-  ['categories', '/admin/categories', '🗂️', 'التصنيفات'], ['addons', '/admin/addons', '💌', 'الكروت والبوكسات'], ['cities', '/admin/cities', '🚚', 'المدن والتوصيل'], ['content', '/admin/content', '✏️', 'محتوى الموقع'],
+  ['categories', '/admin/categories', '🗂️', 'التصنيفات'], ['addons', '/admin/addons', '📦', 'الباقات'], ['cities', '/admin/cities', '🚚', 'المدن والتوصيل'], ['content', '/admin/content', '✏️', 'محتوى الموقع'],
   ['photos', '/admin/photos', '📸', 'تصوير زبائن'], ['reviews', '/admin/reviews', '💬', 'آراء الزبونات'], ['coupons', '/admin/coupons', '🏷️', 'أكواد الخصم'],
   ['offices', '/admin/offices', '📦', 'مكاتب التوصيل والإشعارات'], ['password', '/admin/password', '🔑', 'تغيير كلمة السر']
 ];
@@ -152,7 +152,7 @@ ${shipCard({ o, offices, suggested, links, ownerSet })}
   <h2>القطع</h2>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>القطعة</th><th>التفاصيل</th><th>السعر</th><th>الكمية</th><th>المجموع</th></tr></thead><tbody>
   ${items.map(i => `<tr><td><img class="thumb" src="${h(thumb(i.image) || '/images/hero-box.jpg')}" alt=""></td><td>${h(i.name)}</td>
-    <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.pack === 'without' ? '<br>بدون باكج' : i.pack === 'with' ? '<br>📦 مع الباكج' : i.gift ? '<br>🎁 تغليف هدية' : ''}${i.pack_name ? `<br>📦 باكج ${h(i.pack_name)}${i.pack_fee ? ` (+${money(i.pack_fee)})` : ''}` : ''}${i.box_name ? `<br>🎁 بوكس ${h(i.box_name)}${i.box_fee ? ` (+${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? `<br>💌 كرت${i.card_name ? ' ' + h(i.card_name) : ''}${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: <i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
+    <td><small>${[i.color, i.size ? 'مقاس ' + i.size : ''].filter(Boolean).map(h).join(' · ')}${i.pack === 'without' ? '<br>بدون باكج' : i.pack === 'with' ? '<br>📦 مع الباكج' : i.gift ? '<br>🎁 تغليف هدية' : ''}${i.pack_name ? `<br>📦 باقة ${h(i.pack_name)}${i.pack_fee ? ` (+${money(i.pack_fee)})` : ''}` : ''}${i.box_name ? `<br>🎁 بوكس ${h(i.box_name)}${i.box_fee ? ` (+${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? `<br>💌 كرت${i.card_name ? ' ' + h(i.card_name) : ''}${i.card_fee ? ` (+${money(i.card_fee)})` : ''}: <i>"${h(i.gift_msg)}"</i>` : ''}</small></td>
     <td>${money(i.price)}</td><td>${i.qty}</td><td><b>${money(i.price * i.qty + (i.card_fee || 0) + (i.box_fee || 0) + (i.pack_fee || 0))}</b></td></tr>`).join('')}
   </tbody></table></div>
   <div class="totals"><div><span>المجموع</span><b>${money(o.subtotal)}</b></div><div><span>التوصيل</span><b>${money(o.delivery)}</b></div>
@@ -171,7 +171,7 @@ h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:18px
 <body><header><img src="/images/logo.png" height="56" alt="JAIN"><div><h1>فاتورة <span dir="ltr">${h(o.code)}</span></h1><small>${fmtDate(o.created_at)}</small></div></header>
 <div class="box"><b>${h(o.name)}</b> — <span dir="ltr">${h(o.phone)}</span><br>${h(o.city)} — ${h(o.address)}${o.notes ? `<br>ملاحظات: ${h(o.notes)}` : ''}</div>
 <table><thead><tr><th>القطعة</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>
-${items.map(i => `<tr><td>${h(i.name)}${i.color ? ' — ' + h(i.color) : ''}${i.size ? ' — مقاس ' + h(i.size) : ''}${i.pack === 'without' ? ' — بدون باكج' : i.pack === 'with' ? ' — مع الباكج' : i.gift ? ' 🎁' : ''}${i.pack_name ? ` + باكج ${h(i.pack_name)} 📦${i.pack_fee ? ` (${money(i.pack_fee)})` : ''}` : ''}${i.box_name ? ` + بوكس ${h(i.box_name)} 🎁${i.box_fee ? ` (${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? ` + كرت${i.card_name ? ' ' + h(i.card_name) : ''} 💌${i.card_fee ? ` (${money(i.card_fee)})` : ''}` : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty + (i.card_fee || 0) + (i.box_fee || 0) + (i.pack_fee || 0))}</td></tr>`).join('')}
+${items.map(i => `<tr><td>${h(i.name)}${i.color ? ' — ' + h(i.color) : ''}${i.size ? ' — مقاس ' + h(i.size) : ''}${i.pack === 'without' ? ' — بدون باكج' : i.pack === 'with' ? ' — مع الباكج' : i.gift ? ' 🎁' : ''}${i.pack_name ? ` + باقة ${h(i.pack_name)} 📦${i.pack_fee ? ` (${money(i.pack_fee)})` : ''}` : ''}${i.box_name ? ` + بوكس ${h(i.box_name)} 🎁${i.box_fee ? ` (${money(i.box_fee)})` : ''}` : ''}${i.gift_msg ? ` + كرت${i.card_name ? ' ' + h(i.card_name) : ''} 💌${i.card_fee ? ` (${money(i.card_fee)})` : ''}` : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty + (i.card_fee || 0) + (i.box_fee || 0) + (i.pack_fee || 0))}</td></tr>`).join('')}
 </tbody></table>
 <div class="tot"><div><span>المجموع</span><span>${money(o.subtotal)}</span></div><div><span>التوصيل</span><span>${money(o.delivery)}</span></div>${o.discount ? `<div><span>الخصم</span><span>-${money(o.discount)}</span></div>` : ''}<div class="g"><span>المطلوب عند الاستلام</span><span>${money(o.total)}</span></div></div>
 <footer>شكراً لثقتك بـ ${h(s.store_name)} 💕 — لأنكِ تستحقين كل ما هو جميل</footer>
@@ -272,38 +272,38 @@ ${cats.map(c => `<form class="cat-item" method="post" action="/admin/categories/
 </div></section>`;
 }
 
-// ---------- الكروت والبوكسات ----------
+// ---------- الباقات الإضافية ----------
 function addons({ items }) {
-  const section = (kind, title, icon, hint) => {
-    const rows = items.filter(a => a.kind === kind);
-    return `
+  const packs = items.filter(a => a.kind === 'pack');
+  const imgsOf = (a) => { try { const v = JSON.parse(a.images || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+  return `
 <section class="card">
-  <h2>${icon} ${title}</h2>
-  <p class="muted small">${hint}</p>
-  <form class="inline-form" method="post" action="/admin/addons" enctype="multipart/form-data">
-    <input type="hidden" name="kind" value="${kind}">
-    <input name="name" placeholder="الاسم" required><input name="price" type="number" step="0.5" min="0" placeholder="السعر (د.ل)" style="width:120px" required>
-    <label class="file-btn">الصورة${kind === 'pack' ? ' (اختياري)' : ''}<input type="file" name="image" accept="image/*"></label>
-    ${kind === 'pack' ? `<div class="addon-items">${packEditor('items', '', 'أضيفي محتويات الباكج')}</div>` : ''}
-    <button class="btn">+ إضافة</button>
+  <h2>📦 إضافة باقة جديدة</h2>
+  <p class="muted small">غير الباقة الاعتيادية (من «محتوى الموقع») تقدرين تضيفين باقات ثانية: تختارين محتوياتها بنفسك، وسعرها الإضافي، وتضيفين صور للقطع اللي فيها. الزبونة تختار الباقة من صفحة المنتج (السعر يُحسب لكل قطعة).</p>
+  <form class="form" method="post" action="/admin/addons" enctype="multipart/form-data">
+    <input type="hidden" name="kind" value="pack">
+    <div class="grid2 tight"><label>اسم الباقة<input name="name" placeholder="مثلاً: باقة الحب" required></label>
+    <label>السعر الإضافي (د.ل)<input name="price" type="number" step="0.5" min="0" value="0" required></label></div>
+    <div class="field-block"><span class="field-title">محتويات الباقة</span>${packEditor('items', '', 'أضيفي محتويات الباقة')}</div>
+    <label>صور القطع اللي في الباقة (تقدرين تختارين أكثر من صورة)<input type="file" name="images" accept="image/*" multiple></label>
+    <button class="btn">+ إضافة الباقة</button>
   </form>
-  <div class="cat-list" style="margin-top:14px">
-  ${rows.map(a => `<form class="cat-item ${a.active ? '' : 'off'}" method="post" action="/admin/addons/${a.id}" enctype="multipart/form-data">
-    <img src="${h(thumb(a.image) || '/images/hero-box.jpg')}" alt="">
-    <input name="name" value="${h(a.name)}"><input name="price" type="number" step="0.5" min="0" value="${a.price}" title="السعر" style="width:90px">
-    <input name="sort" type="number" value="${a.sort}" title="الترتيب" style="width:70px">
-    <label class="file-btn sm">تغيير الصورة<input type="file" name="image" accept="image/*"></label>
-    <label class="check"><input type="checkbox" name="active" value="1" ${a.active ? 'checked' : ''}> ظاهر</label>
-    ${kind === 'pack' ? `<div class="addon-items">${packEditor('items', a.items, 'الباكج فاضي')}</div>` : ''}
-    <button class="btn sm">حفظ</button>
-    <button class="btn sm danger ghost" formaction="/admin/addons/${a.id}/delete" data-confirm="حذف ${h(a.name)}؟">حذف</button>
-  </form>`).join('') || '<p class="muted">ما أضفتِ شي بعد.</p>'}
-  </div>
-</section>`;
-  };
-  return section('card', 'الكروت', '💌', 'كل كرت له صورة وسعر. الزبونة تضغط على الكرت اللي تبيه وتكتب رسالتها. لو ما أضفتِ أي كرت يرجع الموقع يستخدم سعر الكرت الواحد من «محتوى الموقع».')
-    + section('box', 'البوكسات', '🎁', 'كل بوكس له صورة وسعر (يُحسب لكل قطعة). الزبونة تختار البوكس من صفحة المنتج، أو تكمّل بالبوكس الاعتيادي.')
-    + section('pack', 'الباكجات الإضافية', '📦', 'غير الباكج الاعتيادي (من «محتوى الموقع») تقدرين تضيفين باكجات ثانية، كل واحد له محتويات خاصة وسعر إضافي (يُحسب لكل قطعة). الزبونة تختار من صفحة المنتج، أو تكمّل بالباكج الاعتيادي.');
+</section>
+${packs.map(a => `<section class="card ${a.active ? '' : 'off'}">
+  <form class="form" method="post" action="/admin/addons/${a.id}" enctype="multipart/form-data">
+    <div class="grid2 tight"><label>اسم الباقة<input name="name" value="${h(a.name)}" required></label>
+    <label>السعر الإضافي (د.ل)<input name="price" type="number" step="0.5" min="0" value="${a.price}"></label></div>
+    <div class="field-block"><span class="field-title">محتويات الباقة</span>${packEditor('items', a.items, 'الباقة فاضية — أضيفي عناصر')}</div>
+    <div class="field-block"><span class="field-title">صور الباقة</span>
+      <div class="gallery">${imgsOf(a).map(src => `<figure><img src="${h(thumb(src) || src)}" alt=""><label class="check"><input type="checkbox" name="keep_images" value="${h(src)}" checked> إبقاء</label></figure>`).join('') || '<p class="muted">ما في صور بعد.</p>'}</div>
+      <label>إضافة صور<input type="file" name="images" accept="image/*" multiple></label>
+    </div>
+    <div class="grid2 tight"><label>الترتيب<input name="sort" type="number" value="${a.sort}"></label>
+    <label class="check"><input type="checkbox" name="active" value="1" ${a.active ? 'checked' : ''}> ظاهرة في المتجر</label></div>
+    <div class="row-between"><button class="btn">💾 حفظ</button>
+    <button class="btn danger ghost" formaction="/admin/addons/${a.id}/delete" data-confirm="حذف ${h(a.name)}؟">حذف</button></div>
+  </form>
+</section>`).join('') || '<section class="card"><p class="muted">ما أضفتِ باقات إضافية بعد.</p></section>'}`;
 }
 
 // ---------- المدن ----------
