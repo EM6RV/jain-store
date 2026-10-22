@@ -1,5 +1,5 @@
 // القالب العام لصفحات المتجر (الهيدر + الفوتر + سلة جانبية)
-const { h, waLink } = require('../lib/util');
+const { h, waLink, packItems } = require('../lib/util');
 
 const icon = {
   bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 14H5L6 7z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg>',
@@ -14,7 +14,8 @@ const icon = {
 // الكروت والبوكسات الظاهرة للزبونة (للسلة وصفحة المنتج)
 const pickAddons = (all) => {
   const f = (kind) => all.filter(a => a.kind === kind).map(a => ({ id: a.id, name: a.name, price: Number(a.price) || 0, image: a.image || '' }));
-  return { cards: f('card'), boxes: f('box') };
+  const packs = all.filter(a => a.kind === 'pack').map(a => ({ id: a.id, name: a.name, price: Number(a.price) || 0, image: a.image || '', items: packItems(a.items) }));
+  return { cards: f('card'), boxes: f('box'), packs };
 };
 
 function layout({ s, cats = [], addons = [], title, desc, body, path = '/', og = {}, base = '' }) {
@@ -46,7 +47,7 @@ function layout({ s, cats = [], addons = [], title, desc, body, path = '/', og =
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&family=Dancing+Script:wght@600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=6">
+<link rel="stylesheet" href="/css/style.css?v=8">
 </head>
 <body>
 <div class="announce" role="note"><div class="announce-track"><span>${h(s.announcement)}</span><span aria-hidden="true">${h(s.announcement)}</span><span aria-hidden="true">${h(s.announcement)}</span></div></div>
@@ -115,7 +116,7 @@ ${s.whatsapp ? `<a class="wa-float" href="${h(waLink(s.whatsapp, 'مرحبا JAI
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <script>window.JAIN = { wa: ${JSON.stringify(s.whatsapp || '')} }; window.GIFT_PRICE = ${Number(s.gift_wrap_price) || 0}; window.CARD_PRICE = ${Number(s.card_price) || 0};
 window.ADDONS = ${JSON.stringify(pickAddons(addons)).replace(/</g, '\\u003c')};</script>
-<script src="/js/main.js?v=7" defer></script>
+<script src="/js/main.js?v=9" defer></script>
 </body>
 </html>`;
 }

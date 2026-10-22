@@ -552,3 +552,10 @@ body.has-sticky .wa-float { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .addon-opt em { font-style: normal; font-weight: 800; color: var(--primary); font-size: 13px; }
 .card-fields { display: grid; gap: 10px; }
 .card-fields[hidden] { display: none; }
+.addon-grid-wide { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.addon-opt .pack-items { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.addon-opt .pack-items i { font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--soft); }
+.addon-box[hidden] { display: none; }
+.pack-imgs { display: grid; gap: 6px; width: 100%; }
+.pack-thumbs { display: flex; gap: 4px; justify-content: center; }
+.pack-thumbs img { width: 34px; height: 34px; object-fit: cover; border-radius: 8px; cursor: zoom-in; }
