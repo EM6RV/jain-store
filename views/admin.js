@@ -16,7 +16,7 @@ function packEditor(name, value, placeholder) {
 
 const NAV = [
   ['dash', '/admin', '📊', 'الرئيسية'], ['orders', '/admin/orders', '🧾', 'الطلبات'], ['profits', '/admin/profits', '💰', 'الأرباح'], ['products', '/admin/products', '💍', 'المنتجات'],
-  ['categories', '/admin/categories', '🗂️', 'التصنيفات'], ['addons', '/admin/addons', '📦', 'الباقات'], ['cities', '/admin/cities', '🚚', 'المدن والتوصيل'], ['content', '/admin/content', '✏️', 'محتوى الموقع'],
+  ['categories', '/admin/categories', '🗂️', 'التصنيفات'], ['addons', '/admin/addons', '💌', 'الكروت والبوكسات والباقات'], ['cities', '/admin/cities', '🚚', 'المدن والتوصيل'], ['content', '/admin/content', '✏️', 'محتوى الموقع'],
   ['photos', '/admin/photos', '📸', 'تصوير زبائن'], ['reviews', '/admin/reviews', '💬', 'آراء الزبونات'], ['coupons', '/admin/coupons', '🏷️', 'أكواد الخصم'],
   ['offices', '/admin/offices', '📦', 'مكاتب التوصيل والإشعارات'], ['password', '/admin/password', '🔑', 'تغيير كلمة السر']
 ];
@@ -272,11 +272,38 @@ ${cats.map(c => `<form class="cat-item" method="post" action="/admin/categories/
 </div></section>`;
 }
 
-// ---------- الباقات الإضافية ----------
+// ---------- الكروت والبوكسات والباقات ----------
+// كروت وبوكسات: صورة واحدة وسعر. الباقات: محتويات وصور متعددة (تحت).
+function simpleAddons(items, kind, title, icon, hint) {
+  const rows = items.filter(a => a.kind === kind);
+  return `
+<section class="card">
+  <h2>${icon} ${title}</h2>
+  <p class="muted small">${hint}</p>
+  <form class="inline-form" method="post" action="/admin/addons" enctype="multipart/form-data">
+    <input type="hidden" name="kind" value="${kind}">
+    <input name="name" placeholder="الاسم" required><input name="price" type="number" step="0.5" min="0" placeholder="السعر (د.ل)" style="width:120px" required>
+    <label class="file-btn">الصورة<input type="file" name="image" accept="image/*"></label><button class="btn">+ إضافة</button>
+  </form>
+  <div class="cat-list" style="margin-top:14px">
+  ${rows.map(a => `<form class="cat-item ${a.active ? '' : 'off'}" method="post" action="/admin/addons/${a.id}" enctype="multipart/form-data">
+    <img src="${h(thumb(a.image) || '/images/hero-box.jpg')}" alt="">
+    <input name="name" value="${h(a.name)}"><input name="price" type="number" step="0.5" min="0" value="${a.price}" title="السعر" style="width:90px">
+    <input name="sort" type="number" value="${a.sort}" title="الترتيب" style="width:70px">
+    <label class="file-btn sm">تغيير الصورة<input type="file" name="image" accept="image/*"></label>
+    <label class="check"><input type="checkbox" name="active" value="1" ${a.active ? 'checked' : ''}> ظاهر</label>
+    <button class="btn sm">حفظ</button>
+    <button class="btn sm danger ghost" formaction="/admin/addons/${a.id}/delete" data-confirm="حذف ${h(a.name)}؟">حذف</button>
+  </form>`).join('') || '<p class="muted">ما أضفتِ شي بعد.</p>'}
+  </div>
+</section>`;
+}
+
 function addons({ items }) {
   const packs = items.filter(a => a.kind === 'pack');
   const imgsOf = (a) => { try { const v = JSON.parse(a.images || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
-  return `
+  return simpleAddons(items, 'card', 'الكروت', '💌', 'كل كرت له صورة وسعر. الزبونة تضغط على الكرت اللي تبيه وتكتب رسالتها. لو ما أضفتِ أي كرت يرجع الموقع يستخدم سعر الكرت الواحد من «محتوى الموقع».')
+    + simpleAddons(items, 'box', 'البوكسات', '🎁', 'كل بوكس له صورة وسعر (يُحسب لكل قطعة). الزبونة تختار البوكس من صفحة المنتج، أو تكمّل بالبوكس الاعتيادي.') + `
 <section class="card">
   <h2>📦 إضافة باقة جديدة</h2>
   <p class="muted small">غير الباقة الاعتيادية (من «محتوى الموقع») تقدرين تضيفين باقات ثانية: تختارين محتوياتها بنفسك، وسعرها الإضافي، وتضيفين صور للقطع اللي فيها. الزبونة تختار الباقة من صفحة المنتج (السعر يُحسب لكل قطعة).</p>
