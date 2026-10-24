@@ -210,16 +210,17 @@ module.exports = function (router) {
 
   // ---------- الكروت والبوكسات ----------
   router.get('/admin/addons', auth, async (req, res) => {
-    const items = await db.all("SELECT * FROM addons WHERE kind = 'pack' ORDER BY sort, id");
-    await render(req, res, 'الباقات', 'addons', A.addons({ items }));
+    const items = await db.all('SELECT * FROM addons ORDER BY sort, id');
+    await render(req, res, 'الكروت والبوكسات والباقات', 'addons', A.addons({ items }));
   });
   router.post('/admin/addons', auth, async (req, res) => {
     const b = req.body;
-    if (b.kind !== 'pack' || !String(b.name || '').trim()) return res.redirect('/admin/addons');
+    if (!['card', 'box', 'pack'].includes(b.kind) || !String(b.name || '').trim()) return res.redirect('/admin/addons');
     try {
-      const imgs = await uploadMany(req.files, 'images');
+      // الباقات: عدة صور ومحتويات — الكروت والبوكسات: صورة واحدة
+      const imgs = await uploadMany(req.files, b.kind === 'pack' ? 'images' : 'image');
       await db.run('INSERT INTO addons (kind, name, price, image, images, sort, items) VALUES (?,?,?,?,?,?,?)',
-        ['pack', String(b.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), imgs[0] || '', JSON.stringify(imgs), Date.now() % 1000000, packItems(b.items).join(' + ')]);
+        [b.kind, String(b.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), imgs[0] || '', JSON.stringify(b.kind === 'pack' ? imgs : []), Date.now() % 1000000, b.kind === 'pack' ? packItems(b.items).join(' + ') : '']);
       clearAddons(); flash(req, 'تمت الإضافة ✓');
     } catch (e) { flash(req, e.message, 'err'); }
     res.redirect('/admin/addons');
@@ -229,9 +230,11 @@ module.exports = function (router) {
     const cur = await db.get('SELECT * FROM addons WHERE id = ?', [id]);
     if (!cur) return res.redirect('/admin/addons');
     try {
-      const imgs = [].concat(b.keep_images || []).filter(Boolean).concat(await uploadMany(req.files, 'images'));
+      const isPack = cur.kind === 'pack';
+      const imgs = isPack ? [].concat(b.keep_images || []).filter(Boolean).concat(await uploadMany(req.files, 'images')) : [];
+      const img = isPack ? (imgs[0] || '') : (req.files.length ? await upload(req.files[0]) : cur.image);
       await db.run('UPDATE addons SET name = ?, price = ?, image = ?, images = ?, sort = ?, active = ?, items = ? WHERE id = ?',
-        [String(b.name || cur.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), imgs[0] || '', JSON.stringify(imgs), Number(b.sort) || 0, b.active ? 1 : 0, packItems(b.items).join(' + '), id]);
+        [String(b.name || cur.name).trim().slice(0, 60), Math.max(0, Number(b.price) || 0), img, JSON.stringify(imgs), Number(b.sort) || 0, b.active ? 1 : 0, isPack ? packItems(b.items).join(' + ') : '', id]);
       clearAddons(); flash(req, 'تم الحفظ ✓');
     } catch (e) { flash(req, e.message, 'err'); }
     res.redirect('/admin/addons');
