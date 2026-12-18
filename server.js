@@ -124,9 +124,13 @@ router.get('/sitemap.xml', async (req, res) => {
   res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${b}${u}</loc></url>`).join('')}</urlset>`);
 });
 // هدف برنامج التنشيط: يلمس قاعدة البيانات (SELECT 1) باش Turso يقعد نشط، ويرجع 200 دايماً
-router.get('/healthz', async (req, res) => {
-  let dbOk = false;
-  try { await db.get('SELECT 1 AS ok'); dbOk = true; } catch (e) { console.error('healthz: db', e.message); }
+// يرد فوراً (فحص Render مهلته 5 ثواني) ويلمس القاعدة في الخلفية — لو Turso تأخرت ما تنفصل النسخة
+let dbOk = null, touching = false;
+router.get('/healthz', (req, res) => {
+  if (!touching) {
+    touching = true;
+    db.get('SELECT 1 AS ok').then(() => { dbOk = true; }).catch((e) => { dbOk = false; console.error('healthz: db', e.message); }).finally(() => { touching = false; });
+  }
   res.json({ ok: true, db: dbOk });
 });
 
